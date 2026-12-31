@@ -35,7 +35,8 @@ GetPlayerPed = function(src) return src end
 GetEntityCoords = function(ped) return coords[ped] or { x = 0, y = 0, z = 0 } end
 GetEntityHeading = function() return 90.0 end
 SetEntityCoords = function(ped, x, y, z) coords[ped] = { x = x, y = y, z = z } end
-SetPlayerRoutingBucket = function() end
+local buckets = {}
+SetPlayerRoutingBucket = function(src, bucket) buckets[src] = bucket end
 RegisterCommand = function(name, fn, restricted) commands[name] = { fn = fn, restricted = restricted } end
 exports = function() end
 local realPrint = print
@@ -57,7 +58,7 @@ GlobalState = {}
 -- In-memory stand-in for the queries the core runs, matched on their text.
 local jobRows, settingRows, userRows, dropped = {}, {}, {}, nil
 DropPlayer = function(src) dropped = src end
-local saves = 0
+local saves, refused = 0, nil -- refused: id of a character the database rejects
 local columns = { cash = 1, bank = 2, x = 3, y = 4, z = 5, heading = 6, job = 7, grade = 8, faction = 9, factionGrade = 10 }
 local function each(filter)
     local list = {}
@@ -66,6 +67,12 @@ local function each(filter)
     return list
 end
 local statements = {
+    { 'INTERVAL ? HOUR', function(p) -- characters are created at 0 h in these tests
+        local r = rows[p[1]]
+        if not r or r.license ~= p[2] or p[3] > 0 then return 0 end
+        rows[p[1]] = nil
+        return 1
+    end },
     { 'CREATE TABLE', function() return {} end },
     { 'SHOW COLUMNS', function() return {} end },
     { 'ALTER TABLE', function() return {} end },
@@ -95,7 +102,10 @@ local statements = {
         return r
     end },
     { 'FROM mrvx_characters WHERE license', function(p) return each(function(r) return r.license == p[1] end) end },
+    { 'SET appearance', function(p) rows[p[2]].appearance = p[1] return 1 end },
+    { 'SELECT 1', function() return 1 end },
     { 'SET c.cash = saved.cash', function(p)
+        for first = 1, #p, 11 do assert(p[first] ~= refused, 'invalid row') end
         saves = saves + 1
         for first = 1, #p, 11 do
             for name, i in pairs(columns) do rows[p[first]][name] = p[first + i] end
@@ -151,8 +161,8 @@ MySQL.transaction = { await = function(queries)
 end }
 
 for _, file in ipairs {
-    'lib/net', 'server/validate', 'server/database', 'server/settings', 'server/staff', 'server/organizations',
-    'server/main', 'server/admin', 'server/dashboard',
+    'lib/net', 'lib/appearance', 'server/validate', 'server/database', 'server/settings', 'server/staff', 'server/organizations',
+    'server/main', 'server/skin', 'server/admin', 'server/dashboard',
 } do
     dofile('mrvx_core/' .. file .. '.lua')
 end
@@ -162,7 +172,7 @@ local function fire(name, src, ...)
     source = src
     for _, fn in ipairs(handlers[name]) do run(fn, ...) end
 end
-local function settle() for _ = 1, 10 do tick() end end
+local function settle() for _ = 1, 20 do tick() end end
 local function last(name)
     for i = #sent, 1, -1 do if sent[i].name == name then return sent[i] end end
 end
@@ -234,12 +244,34 @@ assert(not RemoveMoney(1, 'cash', 601) and not AddMoney(1, 'gold', 1) and not Ad
 assert(not AddMoney(1, 'cash', (1 << 53) - 1), 'overflow')
 assert(GetCharacter(1).cash == 600)
 
+-- Appearance: refused unless the server opened the editor, checked, kept across sessions
+local function saveSkin(src, values) fire('mrvx:saveAppearance', src, values) settle() end
+saveSkin(1, {})
+assert(not rows[1].appearance and buckets[1] == 1, 'a new character is alone, and not editing yet')
+assert(not OpenSkin(1) and not OpenSkin(77), 'not spawned')
+
 -- Position is ignored until the client has spawned
 coords[1] = { x = 10, y = 20, z = 30 }
 settle()
 assert(rows[1].cash == 600 and rows[1].x == Settings.spawn.x)
 fire('mrvx:spawned', 1) settle()
 assert(rows[1].x == 10)
+assert(last('mrvx:openSkin').src == 1 and last('mrvx:openSkin')[1] == true)
+fire('mrvx:cancelSkin', 1)
+for _, bad in ipairs { { hair = -1 }, { hair = 1.5 }, { hair = '3' }, { eyes = 32 }, { feature0 = 101 }, { prop0 = 0 / 0 } } do
+    saveSkin(1, bad)
+    assert(not rows[1].appearance, next(bad))
+end
+dbDown = true saveSkin(1, { hair = 4 }) dbDown = false
+assert(not rows[1].appearance and buckets[1] == 1)
+saveSkin(1, { hair = 4, feature0 = -20, hacked = 1 })
+local skin = last('mrvx:appearanceSaved')[1]
+assert(skin.hair == 4 and skin.feature0 == -20 and skin.prop0 == -1 and skin.hacked == nil and buckets[1] == 0)
+saveSkin(1, { hair = 5 })
+assert(last('mrvx:appearanceSaved')[1].hair == 4, 'one save per opening')
+assert(OpenSkin(1) and last('mrvx:openSkin')[1] == false)
+fire('mrvx:cancelSkin', 1) saveSkin(1, { hair = 6 })
+assert(last('mrvx:appearanceSaved')[1].hair == 4, 'nothing after cancelling')
 
 -- A failed save is retried, and blocks loading a stale balance
 dbDown = true
@@ -251,6 +283,39 @@ dbDown = false
 fire('playerDropped', 1) join(1)
 fire('mrvx:selectCharacter', 1, 1) settle()
 assert(GetCharacter(1).cash == 650, 'no money lost through the outage')
+assert(last('mrvx:characterLoaded')[3].hair == 4 and buckets[1] == 0, 'appearance comes back')
+
+-- One character the database refuses blocks nobody else, and is saved once accepted again
+fire('mrvx:spawned', 2) settle()
+refused = 2
+assert(AddMoney(1, 'cash', 7) and AddMoney(2, 'cash', 9))
+local cash = GetCharacter(2).cash
+settle()
+assert(rows[1].cash == GetCharacter(1).cash and rows[2].cash == cash - 9)
+refused = nil settle()
+assert(rows[2].cash == cash)
+RemoveMoney(1, 'cash', 7) RemoveMoney(2, 'cash', 9)
+
+-- A position the database would refuse is ignored
+local x = rows[2].x
+coords[2] = { x = 0 / 0, y = 1.0, z = 1.0 } settle()
+assert(rows[2].x == x)
+coords[2] = { x = math.huge, y = 1.0, z = 1.0 } settle()
+assert(rows[2].x == x)
+coords[2] = nil settle()
+
+-- Floods: one console warning per minute, and a limit on dashboard requests that still answers
+local warnings = 0
+print = function(text) if text:find('invalid arguments', 1, true) then warnings = warnings + 1 end end
+clock = clock + 60000
+source = 1
+for _ = 1, 50 do run(handlers['mrvx:dashboard'][1], 'bad') end
+assert(warnings == 1)
+print = function() end
+sent = {}
+clock = clock + 5000
+for i = 1, 20 do source = 1 run(handlers['mrvx:dashboard'][1], i, 'nope', {}) end
+assert(#sent == 20 and sent[15][3] == 'Accès refusé.' and sent[16][3]:find('Trop de requêtes'))
 
 -- Commands
 for _, name in ipairs { 'givemoney', 'takemoney', 'kick', 'goto', 'bring', 'setstaff' } do
@@ -327,8 +392,8 @@ console('1', 'god')
 assert(dashboard(1, 'settings.save', { values = { ['access.settings'] = 'admin' } }))
 assert(open('admin') == 'players kick characters jobs factions settings')
 assert(not dashboard(1, 'settings.save', { values = { ['access.characters'] = 'sup' } }))
-assert(#dashboard(1, 'settings.list') == 4)
-assert(open('god') == 'players kick characters jobs factions settings staff' and #dashboard(1, 'settings.list') == 5)
+assert(#dashboard(1, 'settings.list') == 6)
+assert(open('god') == 'players kick characters jobs factions settings staff' and #dashboard(1, 'settings.list') == 7)
 assert(not dashboard(1, 'settings.save', { values = { ['access.jobs'] = 'boss' } }))
 assert(not dashboard(1, 'staff.set', { license = 'license:1', rank = 'sup' }), 'not oneself')
 assert(not dashboard(1, 'staff.set', { license = 'license:2', rank = 'boss' }))
@@ -426,6 +491,25 @@ dbDown = true
 local _, message = dashboard(1, 'settings.save', { values = { startCash = 1 } })
 assert(message:find('Erreur du serveur') and Settings.startCash == 750)
 dbDown = false
+
+-- Selection: what the page shows, and players deleting their own characters
+fire('playerDropped', 9) settle()
+join(9)
+local shown = last('mrvx:characters')[1]
+assert(shown[1].id == 1 and shown[1].cash == GetCharacter(1).cash and shown[1].sex == 'm' and shown[1].appearance.hair == 4)
+assert(not shown[2].appearance and not shown[2].license)
+local mine = shown[2].id
+local function delete(src, id) fire('mrvx:deleteCharacter', src, id) settle() end
+delete(9, mine) assert(rows[mine], 'too recent')
+assert(last('mrvx:selectionError')[1]:find('24 h'))
+Settings.deleteAfter = 0
+delete(9, 1) assert(rows[1], 'not while in game')
+join(3) create(3, 'Autre')
+local other = GetCharacter(3).id
+fire('playerDropped', 3) settle()
+delete(9, other) assert(rows[other], "not someone else's")
+delete(9, mine) assert(not rows[mine] and #last('mrvx:characters')[1] == #shown - 1)
+delete(1, mine) delete(77, other) assert(rows[other], 'only from the selection')
 
 if arg[1] then -- lua tests/run.lua out.sql: dump the executed SQL, to replay on a real database
     local out = assert(io.open(arg[1], 'w'))

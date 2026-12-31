@@ -68,6 +68,17 @@ staffCommand('bring', 'players', function(src, args)
     if not Teleport(src, args[1], src) then reply(src, 'error', 'Usage en jeu : /bring <id>') end
 end)
 
+---Opens the appearance editor of a player, for a staff member.
+function EditSkin(src, target)
+    if not OpenSkin(target) then return false end
+    Audit(src, ('opened the appearance editor of player %d'):format(target))
+    return true
+end
+
+staffCommand('skin', 'characters', function(src, args)
+    if not EditSkin(src, tonumber(args[1]) or src) then reply(src, 'error', 'Usage : /skin [id], avec un personnage en jeu') end
+end)
+
 -- The way to appoint the first god: "setstaff <id> god" in the server console.
 staffCommand('setstaff', 'staff', function(src, args)
     local id, rank = tonumber(args[1]), args[2]

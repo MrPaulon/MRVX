@@ -7,12 +7,13 @@ end, false)
 RegisterKeyMapping('dashboard', 'Ouvrir le dashboard MRVX', 'keyboard', 'F10')
 
 RegisterNetEvent('mrvx:openDashboard', function(permissions)
-    SetNuiFocus(true, true)
+    CloseDialog(nil)
+    SetInterface('dashboard')
     SendNUIMessage({ type = 'dashboard', permissions = permissions })
 end)
 
 RegisterNUICallback('closeDashboard', function(_, cb)
-    SetNuiFocus(false, false)
+    SetInterface(nil)
     cb({})
 end)
 

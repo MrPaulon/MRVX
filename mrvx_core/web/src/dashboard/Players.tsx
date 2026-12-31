@@ -107,6 +107,7 @@ function PlayerDetail({ player, permissions, onChange }: DetailProps) {
           <div className="actions">
             <button className="button" onClick={() => act('players.goto', 'Téléporté vers le joueur')}>Aller vers</button>
             <button className="button" onClick={() => act('players.bring', 'Joueur amené ici')}>Amener ici</button>
+            {canEdit && <button className="button" onClick={() => act('players.skin', "Éditeur d'apparence ouvert")}>Modifier l'apparence</button>}
           </div>
           {permissions.includes('kick') && <div className="actions">
             <input

@@ -10,9 +10,10 @@ local checks = {
 }
 
 local lastCall = {}
+local lastWarning = {}
 
 AddEventHandler('playerDropped', function()
-    lastCall[source] = nil
+    lastCall[source], lastWarning[source] = nil, nil
 end)
 
 ---Registers a client -> server event. Calls that are too frequent or malformed never reach the handler.
@@ -42,7 +43,11 @@ function MRVX.onNet(name, options, handler)
             valid = valid and args[i]((select(i, ...)))
         end
         if not valid then
-            print(('^3[mrvx] %s: invalid arguments from player %d^7'):format(name, src))
+            -- At most one per player and minute: a cheater must not flood the console.
+            if not lastWarning[src] or now - lastWarning[src] >= 60000 then
+                lastWarning[src] = now
+                print(('^3[mrvx] %s: invalid arguments from player %d^7'):format(name, src))
+            end
             return
         end
 

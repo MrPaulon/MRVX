@@ -19,6 +19,7 @@ export function Dashboard() {
 
   useEffect(() => {
     function onMessage({ data }: MessageEvent<NuiMessage>) {
+      if (data.type === 'close') setPermissions(null)
       if (data.type !== 'dashboard') return
       setPermissions(data.permissions)
       setTab((current) =>

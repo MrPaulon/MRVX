@@ -1,0 +1,96 @@
+/* The page is 800 x 240 at 1080p and grows with the screen: 1rem = 16px at 1080p.
+   The centre of the current tile sits at 3.5rem, ANCHOR in client/prompts.lua. */
+:root { font-size: calc(100vh / 15); }
+
+.prompt {
+  position: fixed;
+  inset: 0;
+  color: #fff;
+  --shadow: 0 0 0.15rem rgba(0, 0, 0, 0.7), 0 0.1rem 0.5rem rgba(0, 0, 0, 0.65);
+}
+
+/* The drum: neighbours are the same tile, smaller and dark */
+.prompt-tile {
+  position: absolute;
+  top: calc(50% - 1.7rem);
+  left: 1.8rem;
+  display: grid;
+  place-items: center;
+  width: 3.4rem;
+  height: 3.4rem;
+  border: 0.08rem solid rgba(255, 255, 255, 0.16);
+  border-radius: 1rem;
+  color: rgba(255, 255, 255, 0.6);
+  background: rgba(16, 16, 22, 0.62);
+  transform: translateY(calc(var(--offset) * 4rem)) scale(0.72);
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s, color 0.18s, background-color 0.18s;
+}
+.prompt-tile.current {
+  border-color: transparent;
+  color: #121218;
+  background: #fafafa;
+  box-shadow: 0 0.3rem 1.1rem rgba(0, 0, 0, 0.45);
+  transform: none;
+}
+.prompt-tile svg { width: 1.65rem; height: 1.65rem; stroke-width: 2.4; }
+
+.prompt-hold {
+  position: absolute;
+  top: calc(50% - 2.15rem);
+  left: 1.35rem;
+  width: 4.3rem;
+  height: 4.3rem;
+  overflow: visible;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  filter: drop-shadow(0 0 0.15rem rgba(0, 0, 0, 0.6));
+}
+/* Slightly past the path's length: at exactly 1, a speck of the line shows at the top */
+.prompt-hold path { stroke-dasharray: 1 2; stroke-dashoffset: 1.02; transition: stroke-dashoffset 0.2s ease-out; }
+
+.prompt-text {
+  position: absolute;
+  top: 50%;
+  left: 6.4rem;
+  right: 0.5rem;
+  text-shadow: var(--shadow);
+  transform: translateY(-50%);
+  animation: prompt-text 0.18s ease-out;
+}
+@keyframes prompt-text { from { opacity: 0; transform: translate(-0.5rem, -50%); } }
+.prompt-text p { display: flex; align-items: center; gap: 0.75rem; }
+.prompt-text strong {
+  overflow: hidden;
+  padding: 0.2rem 0 0.2rem 0.3rem; /* room for the shadow */
+  margin-left: -0.3rem;
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prompt-text span { font-weight: 600; color: rgba(255, 255, 255, 0.85); }
+.prompt-text small {
+  display: block;
+  overflow: hidden;
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.88);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prompt-text kbd {
+  flex: none;
+  min-width: 1.95rem;
+  padding: 0 0.5rem;
+  border-radius: 0.55rem;
+  font: 700 1.05rem/1.95rem Inter, sans-serif;
+  text-align: center;
+  text-shadow: none;
+  color: #121218;
+  background: #fafafa;
+  box-shadow: 0 0.15rem 0.6rem rgba(0, 0, 0, 0.4);
+}
+.prompt-pad { width: 1.9rem; height: 1.9rem; fill: rgba(16, 16, 22, 0.6); stroke: #fff; stroke-width: 1.5; }
+.prompt-pad .pressed { fill: #fff; }

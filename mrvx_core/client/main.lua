@@ -12,7 +12,7 @@ local function spawn(position, sex)
     -- Freemode peds are invisible without components and a head blend.
     local ped = PlayerPedId()
     SetPedDefaultComponentVariation(ped)
-    SetPedHeadBlendData(ped, 0, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0, false)
+    ApplyAppearance()
 
     FreezeEntityPosition(ped, true)
     RequestCollisionAtCoord(position.x, position.y, position.z)
@@ -37,38 +37,19 @@ CreateThread(function()
     TriggerServerEvent('mrvx:ready')
 end)
 
--- Character selection ---------------------------------------------------------
-
-RegisterNetEvent('mrvx:characters', function(list, max, message)
-    SetNuiFocus(true, true)
-    SendNUIMessage({ type = 'characters', list = list, max = max, message = message })
-end)
-
-RegisterNetEvent('mrvx:selectionError', function(message)
-    SendNUIMessage({ type = 'error', message = message })
-end)
-
 RegisterNUICallback('loaded', function(_, cb)
     uiLoaded = true
     cb({})
 end)
 
-RegisterNUICallback('select', function(data, cb)
-    TriggerServerEvent('mrvx:selectCharacter', data.id)
-    cb({})
-end)
-
-RegisterNUICallback('create', function(data, cb)
-    TriggerServerEvent('mrvx:createCharacter', data.firstName, data.lastName, data.birthdate, data.sex)
-    cb({})
-end)
-
 -- In game ---------------------------------------------------------------------
 
-RegisterNetEvent('mrvx:characterLoaded', function(data, position)
+RegisterNetEvent('mrvx:characterLoaded', function(data, position, appearance)
     character = data
-    SetNuiFocus(false, false)
+    SetSavedAppearance(appearance)
+    SetInterface(nil)
     SendNUIMessage({ type = 'close' })
+    CloseSelection()
     spawn(position, data.sex)
     TriggerServerEvent('mrvx:spawned')
 
@@ -92,7 +73,7 @@ RegisterNetEvent('mrvx:characterUpdated', function(data)
 end)
 
 ---@param data { type: 'success'|'error'|'warning'|'info'?, title: string?, message: string, duration: integer? } duration in ms
-local function notify(data)
+function Notify(data)
     SendNUIMessage({
         type = 'notify',
         notification = {
@@ -104,7 +85,9 @@ local function notify(data)
     })
 end
 
-RegisterNetEvent('mrvx:notify', notify)
+RegisterNetEvent('mrvx:notify', Notify)
 
-exports('Notify', notify)
-exports('GetCharacter', function() return character end)
+exports('Notify', Notify)
+
+function GetCharacter() return character end
+exports('GetCharacter', GetCharacter)
