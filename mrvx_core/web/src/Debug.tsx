@@ -45,6 +45,28 @@ function showHud(player: PlayerState, speed?: number) {
   if (speed) drive = window.setInterval(move, 100)
 }
 
+/** The loading screen in a frame, with the messages of the game. Closes itself. */
+function showLoading() {
+  const frame = document.createElement('iframe')
+  frame.src = '/loading/index.html'
+  frame.style.cssText = 'position: fixed; inset: 0; z-index: 9999; width: 100%; height: 100%; border: 0'
+  document.body.append(frame)
+  let step = 0
+  const timer = setInterval(() => {
+    const tell = (message: object) => frame.contentWindow?.postMessage(message, '*')
+    if (step === 5) tell({ eventName: 'startInitFunction', type: 'INIT_BEFORE_MAP_LOADED' })
+    if (step === 25) tell({ eventName: 'performMapLoadFunction', idx: 1 })
+    if (step === 55) tell({ eventName: 'startInitFunction', type: 'INIT_AFTER_MAP_LOADED' })
+    if (step === 80) tell({ eventName: 'startInitFunction', type: 'INIT_SESSION' })
+    if (step <= 95) tell({ eventName: 'loadProgress', loadFraction: step / 100 })
+    if (step === 110) tell({ eventName: 'mrvx:done' })
+    if (++step > 119) {
+      clearInterval(timer)
+      frame.remove()
+    }
+  }, 80)
+}
+
 let dialogId = 0
 let itemId = 0
 /** Fills in what client/ui.lua would. */
@@ -88,6 +110,9 @@ const skinLimits = (values: Record<string, number>) => Object.fromEntries(
 )
 
 const scenarios: Record<string, Record<string, () => void>> = {
+  Chargement: {
+    'Voir (10 s)': showLoading,
+  },
   Personnages: {
     'Aucun': () => characters(0),
     '2 sur 3': () => characters(2),

@@ -45,6 +45,16 @@ Il n'y a pas de fichier de configuration : tout se règle en jeu, depuis le dash
 
 Ouvre-le avec `F10` ou `/dashboard`, une fois ton personnage en jeu. Les changements s'appliquent immédiatement, sont enregistrés en base et sont écrits dans la console du serveur avec le nom de l'administrateur.
 
+## Écran de chargement
+
+`mrvx_core` fournit l'écran de chargement : logo, étape en cours et vraie progression du jeu, sur la carte de Los Santos. Il se ferme quand les interfaces sont prêtes. Un serveur n'affiche qu'un seul écran de chargement : retire les autres ressources qui en déclarent un.
+
+Pour y mettre ton serveur, remplace `mrvx_core/web/public/loading/logo.webp` puis relance `pnpm build`. Pour enlever l'indicateur du jeu en bas à droite, ajoute ceci dans `server.cfg` :
+
+```cfg
+setr sv_showBusySpinnerOnLoadingScreen false
+```
+
 ## Choix du personnage
 
 Chaque emplacement a son décor, à tour de rôle : assis à un arrêt de bus, accoudé à la barrière de la jetée, dans un canapé sur son téléphone, puis assis sur la plage. Le personnage y porte sa vraie apparence. Flèches pour changer, `Entrée` pour jouer, `Suppr` pour supprimer.

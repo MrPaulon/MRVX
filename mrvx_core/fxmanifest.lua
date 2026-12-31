@@ -36,4 +36,8 @@ client_scripts {
 }
 
 ui_page 'web/dist/index.html'
-files { 'web/dist/index.html', 'web/dist/assets/*', 'web/dist/map/*', 'assets/dot.png' }
+
+loadscreen 'web/dist/loading/index.html'
+loadscreen_manual_shutdown 'yes' -- closed by client/main.lua
+
+files { 'web/dist/index.html', 'web/dist/assets/*', 'web/dist/map/*', 'web/dist/loading/*', 'assets/dot.png' }

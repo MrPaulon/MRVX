@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<!-- Outside the React build: this page must show at once, and miss none of the game's first messages. -->
+<head>
+  <meta charset="utf-8">
+  <title>MRVX</title>
+  <style>
+    @font-face { font-family: Inter; src: url('inter.woff2') format('woff2'); font-weight: 100 900; }
+    :root { font-size: clamp(13px, 1.5vh, 40px); }
+    * { box-sizing: border-box; }
+    body { margin: 0; height: 100vh; overflow: hidden; background: #07070c; color: #f4f4f7; font-family: Inter, 'Segoe UI', sans-serif; user-select: none; }
+    main { height: 100%; transition: opacity 0.4s; }
+    .done main { opacity: 0; }
+
+    /* The minimap's Los Santos, lying flat and drifting by */
+    .city { position: absolute; inset: 0; perspective: 60vw; opacity: 0.75; }
+    .plane { position: absolute; left: -60vw; top: -34vw; display: grid; grid-template-columns: repeat(5, 44vw); animation: drift 120s linear infinite alternate; }
+    .plane img { display: block; width: 44.1vw; height: 44.1vw; }
+    @keyframes drift {
+      from { transform: rotateX(52deg) rotateZ(-14deg) translate(4vw, 2vw); }
+      to { transform: rotateX(52deg) rotateZ(-14deg) translate(-22vw, -14vw); }
+    }
+    .shade { position: absolute; inset: 0; background:
+      radial-gradient(ellipse 45% 50% at 50% 46%, rgba(7, 7, 12, 0.88), transparent),
+      linear-gradient(#07070c 24%, rgba(7, 7, 12, 0.2) 62%, rgba(7, 7, 12, 0.95) 94%); }
+
+    .logo { position: absolute; left: 50%; top: 45%; width: 21rem; transform: translate(-50%, -50%); filter: drop-shadow(0 1rem 4rem rgba(109, 90, 240, 0.45)); }
+
+    .progress { position: absolute; left: 4rem; right: 4rem; bottom: 3.5rem; }
+    .labels { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.9rem; }
+    #stage { font-size: 1.15rem; font-weight: 550; color: #c9c9d4; }
+    #percent { font-size: 1.7rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+    #percent small { margin-left: 0.2rem; font-size: 1.05rem; font-weight: 550; color: #9a9aa8; }
+    .track { height: 0.35rem; overflow: hidden; border-radius: 1rem; background: rgba(255, 255, 255, 0.16); }
+    #bar { height: 100%; border-radius: 1rem; background: linear-gradient(90deg, #5b45e6, #9b8cff); transform: translateX(-100%); transition: transform 0.4s ease-out; }
+    @media (prefers-reduced-motion: reduce) { .plane { animation-play-state: paused; } }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="city"><div class="plane"></div></div>
+    <div class="shade"></div>
+    <img class="logo" src="logo.webp" alt="MRVX">
+    <div class="progress">
+      <div class="labels">
+        <span id="stage" role="status">Démarrage du jeu</span>
+        <span id="percent">0<small>%</small></span>
+      </div>
+      <div class="track" id="track" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100"><div id="bar"></div></div>
+    </div>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id)
+    const STAGES = {
+      INIT_BEFORE_MAP_LOADED: 'Préparation du jeu',
+      MAP: 'Chargement de la carte',
+      INIT_AFTER_MAP_LOADED: 'Chargement du monde',
+      INIT_SESSION: 'Connexion au serveur',
+    }
+    let shown = 0
+
+    function progress(fraction) {
+      shown = Math.max(shown, Math.min(1, fraction)) // never backwards
+      const percent = Math.round(shown * 100)
+      $('percent').firstChild.data = percent
+      $('track').setAttribute('aria-valuenow', percent)
+      $('bar').style.transform = `translateX(${percent - 100}%)`
+    }
+
+    // https://docs.fivem.net/docs/scripting-manual/nui-development/loading-screens/
+    addEventListener('message', ({ data }) => {
+      const stage = STAGES[data.eventName === 'performMapLoadFunction' ? 'MAP' : data.type]
+      if (stage && $('stage').textContent !== stage) $('stage').textContent = stage
+      if (data.eventName === 'loadProgress') progress(data.loadFraction)
+      if (data.eventName === 'mrvx:done') { // sent by client/main.lua
+        progress(1)
+        $('stage').textContent = 'Bienvenue'
+        setTimeout(() => document.body.classList.add('done'), 300)
+      }
+    })
+
+    for (let row = 10; row < 14; row++) {
+      for (let column = 5; column < 10; column++) {
+        const tile = new Image()
+        tile.src = `../map/${column}-${row}.webp`
+        tile.alt = ''
+        document.querySelector('.plane').append(tile)
+      }
+    }
+  </script>
+</body>
+</html>
