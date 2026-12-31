@@ -1,4 +1,4 @@
-/* The page is 800 x 240 at 1080p and grows with the screen: 1rem = 16px at 1080p.
+/* The page is 620 x 186 at 1080p and grows with the screen: 1rem = 12.4px at 1080p, as in style.css.
    The centre of the current tile sits at 3.5rem, ANCHOR in client/prompts.lua. */
 :root { font-size: calc(100vh / 15); }
 

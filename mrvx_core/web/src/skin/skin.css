@@ -55,7 +55,7 @@
   padding: 0.75rem 0.2rem;
   border: 0;
   border-radius: 1rem;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   font-weight: 550;
   color: var(--muted);
   background: none;
@@ -73,7 +73,7 @@
 .skin-field input[type='range'] { display: block; width: 100%; min-width: 0; margin: 0.55rem 0 0; accent-color: var(--accent-text); cursor: pointer; }
 .skin-steps { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.45rem; }
 .skin-field .skin-steps input[type='range'] { margin: 0; }
-.skin-ends { display: flex; justify-content: space-between; margin-top: 0.25rem; font-size: 0.9rem; color: var(--muted); }
+.skin-ends { display: flex; justify-content: space-between; margin-top: 0.25rem; font-size: 0.95rem; color: var(--muted); }
 
 .swatches { display: grid; grid-template-columns: repeat(16, 1fr); gap: 0.25rem; }
 .swatches .skin-label { grid-column: 1 / -1; }

@@ -68,7 +68,7 @@
 .dock .button.primary { padding: 0 2.2rem; box-shadow: none; }
 .dock-text { padding: 0 1rem; font-weight: 550; }
 
-.dock label { padding: 0 0.9rem; border-right: 1px solid rgba(255, 255, 255, 0.1); font-size: 0.85rem; text-align: left; color: var(--muted); }
+.dock label { padding: 0 0.9rem; border-right: 1px solid rgba(255, 255, 255, 0.1); font-size: 0.95rem; text-align: left; color: var(--muted); }
 .dock input {
   display: block;
   width: 10rem;

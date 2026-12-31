@@ -6,7 +6,7 @@
 
 /* The menu sits on the side: the player still sees the scene */
 .dialog-screen.side .panel {
-  width: 25rem;
+  width: 27.5rem;
   margin-right: 3rem;
   overflow: hidden;
   animation: from-side 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -56,7 +56,7 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.85rem 0.6rem 0.4rem;
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   font-weight: 600;
   color: var(--muted);
 }
@@ -93,7 +93,7 @@
   justify-content: space-between;
   padding: 0.85rem 1.35rem;
   border-top: 1px solid var(--line);
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   color: var(--muted);
 }
 .keys span { display: flex; align-items: center; gap: 0.35rem; }
@@ -101,7 +101,7 @@
   min-width: 1.5rem;
   padding: 0 0.4rem;
   border-radius: 0.4rem;
-  font: 600 0.8rem/1.5rem Inter, sans-serif;
+  font: 600 0.95rem/1.5rem Inter, sans-serif;
   text-align: center;
   color: var(--text);
   background: #2a2a38;
