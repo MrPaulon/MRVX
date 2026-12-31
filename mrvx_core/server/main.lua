@@ -7,7 +7,7 @@ local flushing = false
 local locks = {}      -- [character id] = true while being loaded or edited offline
 local dbReady = false
 
-Characters = {} -- used by jobs.lua and dashboard.lua
+Characters = {} -- used by organizations.lua and dashboard.lua
 
 local function log(message)
     print('^1[mrvx] ' .. message .. '^7')
@@ -48,10 +48,22 @@ local function flush()
     pending = {}
     local ok, err = pcall(MySQL.update.await, saveQuery(rows))
     if not ok then
-        for id, c in pairs(rows) do pending[id] = c end
-        log('save failed, will retry: ' .. tostring(err))
+        log('save failed: ' .. tostring(err))
+        -- If the database still answers, one character is to blame: save the others without it.
+        local answers = pcall(MySQL.scalar.await, 'SELECT 1')
+        for id, c in pairs(rows) do
+            local saved = answers and pcall(MySQL.update.await, saveQuery({ [id] = c }))
+            if not saved then
+                pending[id] = c
+                if answers then log(('character %d cannot be saved, will retry'):format(id)) end
+            end
+        end
     end
     flushing = false
+end
+
+local function isFinite(value)
+    return value - value == 0 -- false for NaN and infinity, which the database refuses
 end
 
 local function trackPosition(src, c)
@@ -60,7 +72,9 @@ local function trackPosition(src, c)
     if ped == 0 then return end
     local coords, last = GetEntityCoords(ped), c.position
     if math.abs(coords.x - last.x) + math.abs(coords.y - last.y) + math.abs(coords.z - last.z) < 1.0 then return end
-    c.position = { x = coords.x, y = coords.y, z = coords.z, heading = GetEntityHeading(ped) }
+    local heading = GetEntityHeading(ped)
+    if not (isFinite(coords.x) and isFinite(coords.y) and isFinite(coords.z) and isFinite(heading)) then return end
+    c.position = { x = coords.x, y = coords.y, z = coords.z, heading = heading }
     pending[c.id] = c
 end
 

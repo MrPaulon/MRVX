@@ -40,7 +40,8 @@ end)
 -- Character selection ---------------------------------------------------------
 
 RegisterNetEvent('mrvx:characters', function(list, max, message)
-    SetNuiFocus(true, true)
+    CloseDialog(nil)
+    SetInterface('selection')
     SendNUIMessage({ type = 'characters', list = list, max = max, message = message })
 end)
 
@@ -67,7 +68,7 @@ end)
 
 RegisterNetEvent('mrvx:characterLoaded', function(data, position)
     character = data
-    SetNuiFocus(false, false)
+    SetInterface(nil)
     SendNUIMessage({ type = 'close' })
     spawn(position, data.sex)
     TriggerServerEvent('mrvx:spawned')
@@ -107,4 +108,6 @@ end
 RegisterNetEvent('mrvx:notify', notify)
 
 exports('Notify', notify)
-exports('GetCharacter', function() return character end)
+
+function GetCharacter() return character end
+exports('GetCharacter', GetCharacter)

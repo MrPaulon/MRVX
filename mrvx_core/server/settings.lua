@@ -47,6 +47,14 @@ local groups = {
         },
     },
     {
+        label = 'Interactions',
+        settings = {
+            { key = 'promptDistance', label = "Distance d'affichage", type = 'integer', public = true,
+                default = 8, min = 1, max = 50, unit = 'mètres',
+                description = "Distance à laquelle un point signale qu'une interaction est possible." },
+        },
+    },
+    {
         label = 'Salaires',
         settings = {
             { key = 'payInterval', label = 'Fréquence des salaires', type = 'integer', default = 30, min = 0, max = 1440, unit = 'minutes',

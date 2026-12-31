@@ -20,6 +20,16 @@ body[data-scene='day'] { background: linear-gradient(#8fc3ea, #e8dcc0); }
   font-size: 0.9rem;
   background: var(--panel);
 }
+/* As the game draws it at 1080p: 800 x 240, the point in the middle of the screen */
+.debug-prompt {
+  position: fixed;
+  top: calc(50vh - 11.111vh);
+  left: calc(50vw - 5.185vh);
+  width: 74.074vh;
+  height: 22.222vh;
+  border: 0;
+  pointer-events: none;
+}
 .debug:has(> :only-child) { width: auto; }
 .debug h2 { margin: 0 0 0.4rem; font-size: 0.9rem; font-weight: 500; color: var(--muted); }
 .debug button {

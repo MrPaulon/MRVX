@@ -14,6 +14,21 @@ local function allowed(src, permissions)
     return false
 end
 
+local MAX_PER_SECOND = 15 -- the page sends a few at once when it opens
+local recent = {} -- [source] = { since, count }
+
+local function tooMany(src)
+    local now, window = GetGameTimer(), recent[src]
+    if not window or now - window.since >= 1000 then
+        window = { since = now, count = 0 }
+        recent[src] = window
+    end
+    window.count = window.count + 1
+    return window.count > MAX_PER_SECOND
+end
+
+AddEventHandler('playerDropped', function() recent[source] = nil end)
+
 local function integer(value)
     return type(value) == 'number' and math.tointeger(value) or nil
 end
@@ -28,11 +43,13 @@ MRVX.onNet('mrvx:openDashboard', { cooldown = 500, args = {} }, function(src)
 end)
 
 MRVX.onNet('mrvx:dashboard', {
-    cooldown = 0, -- the page loads several lists at once; permissions are checked before any work
+    cooldown = 0, -- the page loads several lists at once: see tooMany
     args = { 'integer', 'string', function(v) return type(v) == 'table' end },
 }, function(src, requestId, name, data)
     local ok, result, message = false, nil, 'Accès refusé.'
-    if actions[name] and GetCharacter(src) and allowed(src, actions[name].permissions) then
+    if tooMany(src) then
+        message = 'Trop de requêtes, réessaie dans un instant.'
+    elseif actions[name] and GetCharacter(src) and allowed(src, actions[name].permissions) then
         ok, result, message = pcall(actions[name].run, src, data)
         if not ok then
             print(('^1[mrvx] dashboard %s: %s^7'):format(name, result))

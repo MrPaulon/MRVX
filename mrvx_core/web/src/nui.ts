@@ -15,6 +15,44 @@ export type Notification = {
 /** Same names as Staff.can on the server. */
 export type Permission = 'players' | 'kick' | 'characters' | 'jobs' | 'factions' | 'settings' | 'staff'
 
+// Documented in client/ui.lua
+export type FormField = {
+  name: string
+  label: string
+  type?: 'text' | 'number' | 'select' | 'choice' | 'checkbox'
+  default?: string | number | boolean
+  required?: boolean
+  placeholder?: string
+  min?: number
+  max?: number
+  options?: { value: string | number; label: string }[]
+}
+export type MenuItem = {
+  id: number
+  type: 'button' | 'submenu' | 'carousel' | 'checkbox' | 'slider' | 'separator'
+  label: string
+  description?: string
+  right?: string
+  icon?: string
+  disabled?: boolean
+  name?: string
+  stays?: boolean // button: tells the game without closing the menu
+  options?: MenuItem[] // submenu
+  default?: string | number | boolean // always set on carousel, checkbox and slider
+  choices?: { value: string | number; label: string }[] // carousel
+  min?: number // slider, like the next ones
+  max?: number
+  step?: number
+  unit?: string
+}
+export type DialogData = { id: number; title: string } & (
+  | { kind: 'menu'; description?: string; icon?: string; options: MenuItem[] }
+  | { kind: 'form'; description?: string; submit?: string; fields: FormField[] }
+  | { kind: 'confirm'; message?: string; confirm?: string; cancel?: string; danger?: boolean }
+)
+export type Progress = { label: string; duration: number; canCancel?: boolean; cancelKey?: string }
+export type Hint = { label: string; key?: string }
+
 // Sent by the client scripts with SendNUIMessage
 export type NuiMessage =
   | { type: 'characters'; list: Character[]; max: number; message?: string }
@@ -22,6 +60,18 @@ export type NuiMessage =
   | { type: 'close' }
   | { type: 'notify'; notification: Notification }
   | { type: 'dashboard'; permissions: Permission[] }
+  // Without content: hide it
+  | { type: 'dialog'; dialog?: DialogData }
+  | { type: 'progress'; progress?: Progress }
+  | { type: 'hint'; hint?: Hint }
+
+/** Sent to the prompt page by client/prompts.lua */
+export type PromptState = {
+  options: { label: string; description?: string; icon?: string; hold?: number }[]
+  index: number
+  key?: string // none on a controller
+  holding: boolean
+}
 
 declare function GetParentResourceName(): string
 

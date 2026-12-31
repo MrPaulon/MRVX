@@ -129,9 +129,130 @@ Types : `string` (1024 octets maximum), `integer`, `number`, `boolean`, ou une f
 
 `exports.mrvx_core:Notify({ type = 'info', message = 'Bonjour' })` affiche une notification au joueur local.
 
+### Bibliothèque UI
+
+Ces fonctions attendent la réponse du joueur : appelle-les dans une commande, un événement ou un `CreateThread`.
+
+```lua
+local core = exports.mrvx_core
+
+-- Menu : renvoie `value`, ou la position de l'option si elle n'en a pas. nil si le joueur ferme.
+local item = core:OpenMenu({
+    title = 'Épicerie',
+    description = 'Ouvert 24h/24', -- facultatif, comme icon
+    icon = 'store',
+    options = {
+        { label = "Bouteille d'eau", description = 'Rend 30 % de soif', right = '5 $', icon = 'glass-water', value = 'water' },
+        { label = 'Téléphone', description = 'Rupture de stock', icon = 'smartphone', disabled = true },
+    },
+})
+
+-- Formulaire : renvoie { amount = 250, reason = 'gift', company = 'lsc', receipt = true }, ou nil s'il est annulé.
+local transfer = core:OpenForm({
+    title = 'Virement',
+    submit = 'Envoyer',
+    fields = {
+        { name = 'amount', label = 'Montant', type = 'number', required = true, min = 1, max = 100000 },
+        { name = 'reason', label = 'Motif', type = 'choice', options = {
+            { value = 'gift', label = 'Cadeau' }, { value = 'bill', label = 'Facture' },
+        } },
+        { name = 'company', label = 'Entreprise', type = 'select', required = true, placeholder = 'Choisir une entreprise', options = {
+            { value = 'lsc', label = 'Los Santos Customs' }, { value = 'burgershot', label = 'Burger Shot' },
+        } },
+        { name = 'receipt', label = 'Recevoir un reçu', type = 'checkbox', default = true },
+    },
+})
+
+-- Confirmation : true ou false.
+local sure = core:Confirm({ title = 'Vendre la maison ?', message = 'Action définitive.', confirm = 'Vendre', danger = true })
+
+-- Barre de progression : false si le joueur annule ou meurt, ou si une autre est en cours.
+if core:Progress({ label = 'Réparation du moteur', duration = 5000, canCancel = true, canMove = false }) then
+    TriggerServerEvent('garage:repair')
+end
+
+-- Touche à afficher, jusqu'à HideHint. Ton script gère lui-même l'appui.
+core:ShowHint({ key = 'E', label = 'Ranger le véhicule' })
+core:HideHint()
+```
+
+- Champs de formulaire : `type` vaut `text` (par défaut), `number`, `select` (liste déroulante), `choice` (toutes les options visibles, pour les listes courtes) ou `checkbox`. Sans `default`, `select` reste vide et `choice` prend la première option. `default`, `required`, `placeholder`, `min` et `max` sont facultatifs ; pour un texte, `min` et `max` sont des longueurs.
+- Un seul menu, formulaire ou confirmation à la fois : le nouveau ferme l'ancien. Ils ne s'ouvrent pas pendant le choix du personnage ou dans le dashboard, et renvoient alors `nil` (`false` pour `Confirm`).
+- Tout disparaît si la ressource qui l'a ouvert s'arrête.
+- **Ces réponses viennent du joueur, qui peut les falsifier, durée de la progression comprise.** Revérifie tout côté serveur : prix, montant, distance, droits.
+
+#### Contenu d'un menu
+
+```lua
+local choix, valeurs = core:OpenMenu({
+    title = 'Personnalisation',
+    icon = 'car',
+    options = {
+        { type = 'carousel', label = 'Couleur', name = 'color', default = 'red',
+          choices = { { value = 'black', label = 'Noir' }, { value = 'red', label = 'Rouge' } },
+          onChange = function(value) print('aperçu', value) end },
+        { type = 'checkbox', label = 'Néons', name = 'neon', default = true },
+        { type = 'slider', label = 'Teinte', name = 'tint', min = 0, max = 100, step = 5, unit = '%' },
+        { type = 'separator', label = 'Mécanique' },
+        { label = 'Moteur', icon = 'cog', options = { -- sous-menu, autant de niveaux que tu veux
+            { type = 'checkbox', label = 'Turbo', name = 'turbo' },
+            { label = 'Essayer', onSelect = function() print('vroum') end }, -- le menu reste ouvert
+        } },
+        { label = 'Valider', right = '2 400 $', value = 'buy' }, -- ferme le menu
+    },
+})
+-- choix : 'buy', ou nil si le joueur ferme
+-- valeurs : { color = 'red', neon = true, tint = 0, turbo = false }
+```
+
+| `type` | Élément | Champs propres |
+|---|---|---|
+| `button` (par défaut) | Bouton | `value`, ou `onSelect` pour garder le menu ouvert |
+| `carousel` | Choix avec flèches | `choices` : textes, ou `{ value, label }` |
+| `checkbox` | Case à cocher | |
+| `slider` | Curseur | `min`, `max`, `step`, `unit` |
+| `separator` | Titre de section | |
+| aucun, avec `options` | Sous-menu | `options` |
+
+- `label` est obligatoire. `description`, `icon`, `right` et `disabled` sont facultatifs partout, sauf sur un séparateur, qui n'affiche que `label`.
+- `carousel`, `checkbox` et `slider` acceptent `default`, `onChange` (appelé à chaque changement) et `name`, la clé dans `valeurs`.
+- `valeurs` est aussi renvoyé quand le joueur ferme le menu, mais pas si un autre menu ou un script le ferme.
+- `core:CloseMenu()` ferme le menu depuis un script, par exemple dans un `onSelect`.
+
+### Prompts 3D
+
+Un prompt s'accroche à un endroit ou à une entité. De loin, un point le signale ; de près, celui qui est le plus au centre de l'écran s'ouvre. `E` l'utilise, la molette change d'option (croix directionnelle à la manette).
+
+```lua
+local id = exports.mrvx_core:AddPrompt({
+    coords = vector3(441.8, -982.0, 30.7), -- ou entity = ped, avec offset = vector3(0.0, 0.0, 0.3)
+    distance = 2.0,                        -- pour l'utiliser, 2.0 par défaut
+    options = {
+        { label = 'Parler', icon = 'message-circle', onSelect = function() TriggerServerEvent('police:talk') end },
+        {
+            label = 'Ouvrir le vestiaire',
+            description = 'Réservé à la police',
+            icon = 'shirt',
+            hold = 1500, -- maintenir la touche, en ms
+            job = 'police', -- ou faction = 'ballas'
+            onSelect = function() TriggerServerEvent('police:locker') end,
+        },
+    },
+})
+
+exports.mrvx_core:RemovePrompt(id)
+```
+
+- `icon` est un nom de [lucide.dev](https://lucide.dev/icons), `hand` par défaut.
+- `job` et `faction` réservent une option aux membres. Avec les deux, il faut appartenir aux deux.
+- Pour toute autre condition, ajoute `canInteract = function() return true end`. Il est appelé 4 fois par seconde quand le joueur est proche : il doit répondre tout de suite, sans `Wait`.
+- Les prompts d'une ressource disparaissent quand elle s'arrête, et ceux d'une entité quand elle est supprimée.
+- Ils sont masqués derrière un mur, dans un véhicule, à la mort et quand une interface est ouverte.
+- **`job`, `faction`, `canInteract` et `onSelect` sont vérifiés chez le joueur, qui peut les contourner.** Revérifie toujours la distance et les droits dans ton événement serveur.
+
 ## Sauvegarde
 
-Les personnages modifiés sont écrits ensemble, en une seule requête SQL quel que soit le nombre de joueurs, toutes les 60 secondes, ainsi qu'à chaque déconnexion et à l'arrêt de la ressource. Un crash du serveur peut donc faire perdre jusqu'à une minute de progression, réglable dans le dashboard.
+Les personnages modifiés sont écrits ensemble, en une seule requête SQL quel que soit le nombre de joueurs, toutes les 60 secondes, ainsi qu'à chaque déconnexion et à l'arrêt de la ressource. Si la base refuse un personnage, les autres sont enregistrés sans lui et la console indique lequel. Un crash du serveur peut donc faire perdre jusqu'à une minute de progression, réglable dans le dashboard.
 
 ## Interface
 
@@ -152,4 +273,6 @@ Le panneau de debug déclenche chaque interface et affiche ce qu'elle envoie au 
 
 ```bash
 lua tests/run.lua
+lua tests/prompts.lua
+lua tests/ui.lua
 ```

@@ -22,7 +22,7 @@ server_scripts {
     'server/dashboard.lua',
 }
 
-client_scripts { 'client/main.lua', 'client/dashboard.lua' }
+client_scripts { 'client/ui.lua', 'client/main.lua', 'client/dashboard.lua', 'client/prompts.lua' }
 
 ui_page 'web/dist/index.html'
-files { 'web/dist/index.html', 'web/dist/assets/*' }
+files { 'web/dist/index.html', 'web/dist/assets/*', 'assets/dot.png' }

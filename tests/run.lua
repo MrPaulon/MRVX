@@ -57,7 +57,7 @@ GlobalState = {}
 -- In-memory stand-in for the queries the core runs, matched on their text.
 local jobRows, settingRows, userRows, dropped = {}, {}, {}, nil
 DropPlayer = function(src) dropped = src end
-local saves = 0
+local saves, refused = 0, nil -- refused: id of a character the database rejects
 local columns = { cash = 1, bank = 2, x = 3, y = 4, z = 5, heading = 6, job = 7, grade = 8, faction = 9, factionGrade = 10 }
 local function each(filter)
     local list = {}
@@ -95,7 +95,9 @@ local statements = {
         return r
     end },
     { 'FROM mrvx_characters WHERE license', function(p) return each(function(r) return r.license == p[1] end) end },
+    { 'SELECT 1', function() return 1 end },
     { 'SET c.cash = saved.cash', function(p)
+        for first = 1, #p, 11 do assert(p[first] ~= refused, 'invalid row') end
         saves = saves + 1
         for first = 1, #p, 11 do
             for name, i in pairs(columns) do rows[p[first]][name] = p[first + i] end
@@ -252,6 +254,38 @@ fire('playerDropped', 1) join(1)
 fire('mrvx:selectCharacter', 1, 1) settle()
 assert(GetCharacter(1).cash == 650, 'no money lost through the outage')
 
+-- One character the database refuses blocks nobody else, and is saved once accepted again
+fire('mrvx:spawned', 2) settle()
+refused = 2
+assert(AddMoney(1, 'cash', 7) and AddMoney(2, 'cash', 9))
+local cash = GetCharacter(2).cash
+settle()
+assert(rows[1].cash == GetCharacter(1).cash and rows[2].cash == cash - 9)
+refused = nil settle()
+assert(rows[2].cash == cash)
+RemoveMoney(1, 'cash', 7) RemoveMoney(2, 'cash', 9)
+
+-- A position the database would refuse is ignored
+local x = rows[2].x
+coords[2] = { x = 0 / 0, y = 1.0, z = 1.0 } settle()
+assert(rows[2].x == x)
+coords[2] = { x = math.huge, y = 1.0, z = 1.0 } settle()
+assert(rows[2].x == x)
+coords[2] = nil settle()
+
+-- Floods: one console warning per minute, and a limit on dashboard requests that still answers
+local warnings = 0
+print = function(text) if text:find('invalid arguments', 1, true) then warnings = warnings + 1 end end
+clock = clock + 60000
+source = 1
+for _ = 1, 50 do run(handlers['mrvx:dashboard'][1], 'bad') end
+assert(warnings == 1)
+print = function() end
+sent = {}
+clock = clock + 5000
+for i = 1, 20 do source = 1 run(handlers['mrvx:dashboard'][1], i, 'nope', {}) end
+assert(#sent == 20 and sent[15][3] == 'Accès refusé.' and sent[16][3]:find('Trop de requêtes'))
+
 -- Commands
 for _, name in ipairs { 'givemoney', 'takemoney', 'kick', 'goto', 'bring', 'setstaff' } do
     sent = {}
@@ -327,8 +361,8 @@ console('1', 'god')
 assert(dashboard(1, 'settings.save', { values = { ['access.settings'] = 'admin' } }))
 assert(open('admin') == 'players kick characters jobs factions settings')
 assert(not dashboard(1, 'settings.save', { values = { ['access.characters'] = 'sup' } }))
-assert(#dashboard(1, 'settings.list') == 4)
-assert(open('god') == 'players kick characters jobs factions settings staff' and #dashboard(1, 'settings.list') == 5)
+assert(#dashboard(1, 'settings.list') == 5)
+assert(open('god') == 'players kick characters jobs factions settings staff' and #dashboard(1, 'settings.list') == 6)
 assert(not dashboard(1, 'settings.save', { values = { ['access.jobs'] = 'boss' } }))
 assert(not dashboard(1, 'staff.set', { license = 'license:1', rank = 'sup' }), 'not oneself')
 assert(not dashboard(1, 'staff.set', { license = 'license:2', rank = 'boss' }))
