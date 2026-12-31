@@ -35,7 +35,8 @@ IsPedArmed = function() return world.gun end
 GetAmmoInClip, GetAmmoInPedWeapon = function() return true, 12 end, function() return 96 end
 GetVehiclePedIsIn = function() return world.vehicle end
 GetEntitySpeed, ShouldUseMetricMeasurements = function() return 10.0 end, function() return true end
-IsControlJustPressed = function() return world.key end
+local commands = {}
+RegisterCommand = function(name, fn) commands[name] = fn end
 GetEntityCoords = function() return { x = 100.04, y = 200.0 } end
 GetEntityHeading, GetGameplayCamRot = function() return 90.0 end, function() return { z = -45.0 } end
 -- Blips by sprite: a shop nearby, one too far, the player, one for the pause map only, a distant objective
@@ -96,7 +97,7 @@ assert(state.money.cash == 450 and state.money.change.amount == -50 and state.mo
 clock = clock + 5000 assert(not look().money)
 
 -- The key recalls everything, for as long
-world.key = true look() world.key = false
+commands.hud()
 state = look() assert(state.health == 100 and state.money.bank == 5000 and not state.money.change and map.range == 120)
 clock = clock + 5000 assert(not look().money and not map)
 

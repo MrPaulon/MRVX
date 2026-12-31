@@ -1,4 +1,4 @@
-// Round map which turns with the camera. Data sent by client/hud.lua.
+// Map which turns with the camera. Data sent by client/hud.lua.
 import { useEffect, useRef, useState } from 'react'
 import type { MapPoints, MapState, NuiMessage } from '../nui'
 
@@ -53,7 +53,7 @@ function MapCanvas({ map, points }: { map: MapState; points: MapPoints }) {
     return () => cancelAnimationFrame(frame)
   }, [map, points, loaded])
 
-  return <canvas ref={canvas} className="minimap" role="img" aria-label="Minicarte" />
+  return <div className="minimap"><canvas ref={canvas} role="img" aria-label="Minicarte" /></div>
 }
 
 /** Moves `current` towards `target`. */
@@ -70,28 +70,30 @@ function follow(current: MapState, target: MapState, elapsed: number) {
 }
 
 function draw(canvas: HTMLCanvasElement, map: MapState, { blips, route }: MapPoints, onLoad: () => void) {
-  const size = Math.round(canvas.clientWidth * devicePixelRatio)
-  if (canvas.width !== size) canvas.width = canvas.height = size
+  const width = Math.round(canvas.clientWidth * devicePixelRatio), height = Math.round(canvas.clientHeight * devicePixelRatio)
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width
+    canvas.height = height
+  }
   const context = canvas.getContext('2d')!
-  const middle = size / 2
-  const playerY = size * 0.62 // more room ahead than behind
-  const scale = middle / map.range
+  const playerX = width / 2, playerY = height * 0.64 // more room ahead than behind
+  const scale = height / 2 / map.range
   const view = radians(map.view)
-  const unit = size / 100
+  const unit = height / 80
 
   context.setTransform(1, 0, 0, 1, 0, 0)
-  context.clearRect(0, 0, size, size)
+  context.clearRect(0, 0, width, height)
   context.lineCap = context.lineJoin = 'round'
 
   context.imageSmoothingQuality = 'high'
 
   // In pixels of the map, north up
   const x = map.x * SCALE_X + ORIGIN_X, y = ORIGIN_Y - map.y * SCALE_Y
-  context.translate(middle, playerY)
+  context.translate(playerX, playerY)
   context.rotate(view)
   context.scale(scale / SCALE_X, scale / SCALE_Y)
   context.translate(-x, -y)
-  const reach = map.range * 1.3 * SCALE_X
+  const reach = (Math.hypot(playerX, playerY) / scale) * SCALE_X // to the furthest corner
   const inside = (index: number) => Math.max(0, Math.min(TILES - 1, Math.floor(index / TILE)))
   for (let column = inside(x - reach); column <= inside(x + reach); column++) {
     for (let row = inside(y - reach); row <= inside(y + reach); row++) {
@@ -99,11 +101,19 @@ function draw(canvas: HTMLCanvasElement, map: MapState, { blips, route }: MapPoi
       if (image) context.drawImage(image, column * TILE, row * TILE, TILE + 0.5, TILE + 0.5) // no seam between tiles
     }
   }
+  // Dims the ground, so that the route and the blips stand out
+  context.save()
+  context.setTransform(1, 0, 0, 1, 0, 0)
+  context.globalCompositeOperation = 'multiply'
+  context.fillStyle = '#9294a6'
+  context.fillRect(0, 0, width, height)
+  context.restore()
+
   if (route.length > 2) {
     context.beginPath()
     context.moveTo(x, y)
     for (let i = 0; i < route.length; i += 2) context.lineTo(route[i] * SCALE_X + ORIGIN_X, ORIGIN_Y - route[i + 1] * SCALE_Y)
-    for (const [color, width] of [['#1a1630', 5], ['#8f7cff', 3.2]] as const) {
+    for (const [color, width] of [['rgba(12, 10, 26, 0.85)', 4.6], ['#9b8cff', 2.6]] as const) {
       context.strokeStyle = color
       context.lineWidth = (width * unit * SCALE_X) / scale
       context.stroke()
@@ -113,21 +123,20 @@ function draw(canvas: HTMLCanvasElement, map: MapState, { blips, route }: MapPoi
   // In pixels, upright
   context.setTransform(1, 0, 0, 1, 0, 0)
   function place(dx: number, dy: number, stays: boolean) {
-    let atX = middle + (dx * Math.cos(view) + dy * Math.sin(view)) * scale
-    let atY = playerY - (dy * Math.cos(view) - dx * Math.sin(view)) * scale
-    const distance = Math.hypot(atX - middle, atY - middle), edge = middle - 5 * unit
-    if (distance > edge) {
-      if (!stays) return
-      atX = middle + ((atX - middle) * edge) / distance
-      atY = middle + ((atY - middle) * edge) / distance
-    }
-    return [atX, atY] as const
+    const x = (dx * Math.cos(view) + dy * Math.sin(view)) * scale
+    const y = -(dy * Math.cos(view) - dx * Math.sin(view)) * scale
+    const margin = 6 * unit
+    // How far along the line from the player the frame is: under 1, the point is outside
+    const edge = Math.min((playerX - margin) / Math.abs(x), ((y < 0 ? playerY : height - playerY) - margin) / Math.abs(y))
+    if (edge < 1 && !stays) return
+    const ratio = Math.min(1, edge)
+    return [playerX + x * ratio, playerY + y * ratio] as const
   }
   for (const blip of blips) {
     const at = place(blip.x - map.x, blip.y - map.y, blip.far)
     if (!at) continue
     context.beginPath()
-    context.arc(...at, 2.7 * unit, 0, Math.PI * 2)
+    context.arc(...at, 2.3 * unit, 0, Math.PI * 2)
     context.fillStyle = blip.color
     context.fill()
     context.strokeStyle = 'rgba(10, 10, 16, 0.9)'
@@ -136,19 +145,27 @@ function draw(canvas: HTMLCanvasElement, map: MapState, { blips, route }: MapPoi
   }
 
   const north = place(0, 1e5, true)!
+  context.beginPath()
+  context.arc(...north, 4.2 * unit, 0, Math.PI * 2)
+  context.fillStyle = 'rgba(14, 14, 21, 0.9)'
+  context.fill()
   context.fillStyle = '#fff'
-  context.font = `700 ${7 * unit}px Inter, sans-serif`
+  context.font = `700 ${5.2 * unit}px Inter, sans-serif`
   context.textAlign = 'center'
   context.textBaseline = 'middle'
-  context.fillText('N', ...north)
+  context.fillText('N', north[0], north[1] + 0.4 * unit)
 
-  context.translate(middle, playerY)
+  context.translate(playerX, playerY)
+  context.beginPath()
+  context.arc(0, 0, 8.5 * unit, 0, Math.PI * 2)
+  context.fillStyle = 'rgba(155, 140, 255, 0.24)'
+  context.fill()
   context.rotate(-radians(map.facing) + view)
   context.beginPath()
-  context.moveTo(0, -5.5 * unit)
-  context.lineTo(4.2 * unit, 4.5 * unit)
-  context.lineTo(0, 2.2 * unit)
-  context.lineTo(-4.2 * unit, 4.5 * unit)
+  context.moveTo(0, -4.8 * unit)
+  context.lineTo(3.7 * unit, 4 * unit)
+  context.lineTo(0, 2 * unit)
+  context.lineTo(-3.7 * unit, 4 * unit)
   context.closePath()
   context.fillStyle = '#fff'
   context.strokeStyle = 'rgba(10, 10, 16, 0.9)'

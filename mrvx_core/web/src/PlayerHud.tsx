@@ -50,7 +50,9 @@ export function PlayerHud({ children }: { children: ReactNode }) {
       </div>
 
       <Minimap />
-      {speed !== undefined && <div className="speed">{speed}<small>{unit}</small></div>}
+      {speed !== undefined && (
+        <div className="speed"><i>{'0'.repeat(Math.max(0, 3 - String(speed).length))}</i>{speed}<small>{unit}</small></div>
+      )}
     </>
   )
 }

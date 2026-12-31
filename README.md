@@ -72,13 +72,13 @@ Chaque élément n'apparaît que lorsqu'il sert :
 | Santé, gilet, endurance, oxygène (en haut à gauche) | Quand on est blessé, équipé d'un gilet, essoufflé ou sous l'eau |
 | Munitions (en haut à droite) | Arme à feu en main |
 | Argent (en haut à droite) | 5 secondes après chaque paiement, avec le montant |
-| Vitesse et minicarte (en bas) | En véhicule |
+| Minicarte (en bas à gauche) et vitesse (en bas à droite) | En véhicule |
 
-La touche « infos multijoueur » du jeu (`Z` sur un clavier QWERTY, bas de la croix sur manette) rappelle la santé, l'argent et la minicarte pendant 5 secondes. Le HUD remplace celui du jeu et se masque pendant le choix du personnage, l'éditeur d'apparence, le dashboard et la pause.
+`F9` (bas de la croix sur manette) ou `/hud` rappelle la santé, l'argent et la minicarte pendant 5 secondes. Chaque joueur change la touche dans **Paramètres > Configuration des touches > FiveM**. Le HUD remplace celui du jeu et se masque pendant le choix du personnage, l'éditeur d'apparence, le dashboard et la pause.
 
 ### Minicarte
 
-La minicarte est affichée en NUI ; celle de GTA V est désactivée. Elle tourne avec la caméra, s'élargit avec la vitesse et montre l'itinéraire GPS ainsi que les blips du jeu, en points de couleur. Un blip créé avec `SetBlipAsShortRange(blip, true)` disparaît hors de portée, les autres restent au bord.
+La minicarte, un rectangle aux coins arrondis, est affichée en NUI ; celle de GTA V est désactivée. Elle tourne avec la caméra, s'élargit avec la vitesse et montre l'itinéraire GPS ainsi que les blips du jeu, en points de couleur. Un blip créé avec `SetBlipAsShortRange(blip, true)` disparaît hors de portée, les autres restent au bord.
 
 Le fond de carte (`web/public/map`, 256 tuiles, environ 2 Mo) vient de la carte « Atlas » de GTA V, recolorée et débarrassée de ses noms. Les couleurs se changent dans `PALETTE`, au début de `tools/minimap.py`. Pour régénérer les tuiles depuis les images de 8192 px :
 

@@ -22,18 +22,33 @@
 .gain { color: #7ff0ab; }
 .loss { color: #ff8f8f; }
 
-.speed { position: fixed; right: 2rem; bottom: 2rem; font-size: 3.2rem; font-weight: 700; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-.speed small { margin-left: 0.4rem; font-size: 1.05rem; font-weight: 550; letter-spacing: 0; opacity: 0.7; }
+.speed {
+  position: fixed;
+  right: 2rem;
+  bottom: 2rem;
+  font-size: 3.6rem;
+  font-weight: 750;
+  line-height: 0.8;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.speed i { font-style: normal; opacity: 0.3; }
+.speed small { margin-left: 0.5rem; font-size: 1.1rem; font-weight: 600; letter-spacing: 0; opacity: 0.75; }
 
 .minimap {
   position: fixed;
   bottom: 2rem;
   left: 2rem;
-  width: 16rem;
-  height: 16rem;
-  border-radius: 50%;
-  background: #101d30; /* the open sea */
-  box-shadow: 0 0 0 0.2rem rgba(14, 14, 21, 0.85), 0 0.6rem 1.8rem rgba(0, 0, 0, 0.45);
+  width: 21rem;
+  height: 13rem;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 1.2rem;
+  background: #0a111c; /* the open sea */
+  box-shadow: 0 0.5rem 1.6rem rgba(0, 0, 0, 0.35);
   pointer-events: none;
   animation: hud-in 0.25s ease-out;
 }
+.minimap canvas { display: block; width: 100%; height: 100%; }
+/* The edges fade: the map does not look cut out */
+.minimap::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 1.8rem rgba(8, 8, 14, 0.75); }

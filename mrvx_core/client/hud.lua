@@ -1,5 +1,4 @@
--- Player HUD. Each element shows only while it matters; the game's "multiplayer info" key recalls everything.
-local RECALL = 20      -- Z, down on the D-pad
+-- Player HUD. Each element shows only while it matters; a key each player can change recalls everything.
 local SHOWN_FOR = 5000 -- ms, after a recall or a payment
 local HIDDEN = { 1, 2, 3, 4, 6, 7, 8, 9, 13 } -- the game's own stars, weapon, cash, vehicle, area and street names
 local GUNS = 4
@@ -100,7 +99,7 @@ local function readBlips()
         local blip = GetFirstBlipInfoId(sprite)
         while DoesBlipExist(blip) do
             local at, far, display = GetBlipCoords(blip), not IsBlipShortRange(blip), GetBlipInfoIdDisplay(blip)
-            local near = (at.x - me.x) ^ 2 + (at.y - me.y) ^ 2 < 400 ^ 2
+            local near = (at.x - me.x) ^ 2 + (at.y - me.y) ^ 2 < 600 ^ 2
             if blip ~= own and (far or near) and GetBlipAlpha(blip) > 0 and not NOT_ON_MINIMAP[display] then
                 local r, g, b = GetHudColour(GetBlipHudColour(blip))
                 blips[#blips + 1] = { x = tenth(at.x), y = tenth(at.y), far = far, color = ('rgb(%d, %d, %d)'):format(r, g, b) }
@@ -110,6 +109,11 @@ local function readBlips()
     end
     return blips
 end
+
+-- Changed in the game's settings: Key Bindings > FiveM. Not a letter: their place depends on the keyboard's layout.
+RegisterCommand('hud', function() recalled = GetGameTimer() + SHOWN_FOR end, false)
+RegisterKeyMapping('hud', 'Afficher le HUD MRVX', 'keyboard', 'F9')
+RegisterKeyMapping('~!hud', 'Afficher le HUD MRVX (manette)', 'PAD_DIGITALBUTTON', 'LDOWN_INDEX')
 
 ---Sends a message only when it says something new.
 local function sender(type, field)
@@ -145,7 +149,6 @@ end)
 CreateThread(function()
     while true do
         for _, component in ipairs(HIDDEN) do HideHudComponentThisFrame(component) end
-        if IsControlJustPressed(0, RECALL) then recalled = GetGameTimer() + SHOWN_FOR end
         Wait(0)
     end
 end)
