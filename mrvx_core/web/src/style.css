@@ -97,9 +97,6 @@ svg { flex: none; width: 1.25rem; height: 1.25rem; }
 
 /* Notifications */
 .notifications {
-  position: fixed;
-  top: 2rem;
-  right: 2rem;
   display: grid;
   gap: 0.75rem;
   width: 24rem;

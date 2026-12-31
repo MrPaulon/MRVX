@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/logo.webp" alt="MRVX, framework FiveM" width="320">
+</p>
+
 # MRVX
 
 Framework roleplay pour FiveM, en Lua 5.4. Le serveur décide de tout, le client ne fait que demander.
@@ -41,6 +45,16 @@ Il n'y a pas de fichier de configuration : tout se règle en jeu, depuis le dash
 
 Ouvre-le avec `F10` ou `/dashboard`, une fois ton personnage en jeu. Les changements s'appliquent immédiatement, sont enregistrés en base et sont écrits dans la console du serveur avec le nom de l'administrateur.
 
+## Écran de chargement
+
+`mrvx_core` fournit l'écran de chargement : logo, étape en cours et vraie progression du jeu, sur la carte de Los Santos. Il se ferme quand les interfaces sont prêtes. Un serveur n'affiche qu'un seul écran de chargement : retire les autres ressources qui en déclarent un.
+
+Pour y mettre ton serveur, remplace `mrvx_core/web/public/loading/logo.webp` puis relance `pnpm build`. Pour enlever l'indicateur du jeu en bas à droite, ajoute ceci dans `server.cfg` :
+
+```cfg
+setr sv_showBusySpinnerOnLoadingScreen false
+```
+
 ## Choix du personnage
 
 Chaque emplacement a son décor, à tour de rôle : assis à un arrêt de bus, accoudé à la barrière de la jetée, dans un canapé sur son téléphone, puis assis sur la plage. Le personnage y porte sa vraie apparence. Flèches pour changer, `Entrée` pour jouer, `Suppr` pour supprimer.
@@ -48,6 +62,31 @@ Chaque emplacement a son décor, à tour de rôle : assis à un arrêt de bus, a
 Dans **Paramètres > Décors**, un admin se place à l'endroit voulu et clique sur « Utiliser ma position » : la caméra s'adapte. Pour ajouter un décor, complète `SCENES` dans `mrvx_core/client/selection.lua` et ajoute sa position dans `mrvx_core/server/settings.lua`.
 
 Un joueur ne peut supprimer un personnage que 24 h après l'avoir créé, pour qu'il n'en recrée pas afin de cumuler l'argent de départ. Ce délai se règle dans **Paramètres > Personnages**.
+
+## HUD
+
+Chaque élément n'apparaît que lorsqu'il sert :
+
+| Élément | Visible |
+|---|---|
+| Santé, gilet, endurance, oxygène (en haut à gauche) | Quand on est blessé, équipé d'un gilet, essoufflé ou sous l'eau |
+| Munitions (en haut à droite) | Arme à feu en main |
+| Argent (en haut à droite) | 5 secondes après chaque paiement, avec le montant |
+| Vitesse et minicarte (en bas) | En véhicule |
+
+La touche « infos multijoueur » du jeu (`Z` sur un clavier QWERTY, bas de la croix sur manette) rappelle la santé, l'argent et la minicarte pendant 5 secondes. Le HUD remplace celui du jeu et se masque pendant le choix du personnage, l'éditeur d'apparence, le dashboard et la pause.
+
+### Minicarte
+
+La minicarte est affichée en NUI ; celle de GTA V est désactivée. Elle tourne avec la caméra, s'élargit avec la vitesse et montre l'itinéraire GPS ainsi que les blips du jeu, en points de couleur. Un blip créé avec `SetBlipAsShortRange(blip, true)` disparaît hors de portée, les autres restent au bord.
+
+Le fond de carte (`web/public/map`, 256 tuiles, environ 2 Mo) vient de la carte « Atlas » de GTA V, recolorée et débarrassée de ses noms. Les couleurs se changent dans `PALETTE`, au début de `tools/minimap.py`. Pour régénérer les tuiles depuis les images de 8192 px :
+
+```bash
+python3 tools/minimap.py atlas.png grid.png mrvx_core/web/public/map
+```
+
+Relance ensuite `pnpm build`.
 
 ## Grades du staff
 
@@ -300,4 +339,5 @@ lua tests/prompts.lua
 lua tests/ui.lua
 lua tests/skin.lua
 lua tests/selection.lua
+lua tests/hud.lua
 ```

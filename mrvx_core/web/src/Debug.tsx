@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { answer } from './debugServer'
 import { DebugPrompt, type PromptScene } from './DebugPrompt'
-import type { Character, DialogData, Notification, NuiMessage, SkinData } from './nui'
+import type { Character, DialogData, Notification, NuiMessage, PlayerState, SkinData } from './nui'
 import { tabs } from './skin/tabs'
 import './debug.css'
 
@@ -23,6 +23,49 @@ const characters = (count: number, max = 3, message?: string) =>
     max,
     message,
   })
+
+let drive = 0
+/** `speed` in m/s: drives back and forth. No map without it. */
+function showHud(player: PlayerState, speed?: number) {
+  clearInterval(drive)
+  send({ type: 'close' })
+  send({ type: 'player', player })
+  if (speed === undefined) return send({ type: 'map' })
+  send({ type: 'mapPoints', points: {
+    blips: [{ x: 230, y: -790, color: '#6fb7ff', far: false }, { x: 120, y: -1010, color: '#ffd479', far: false }, { x: 1200, y: 400, color: '#ff6b6b', far: true }],
+    route: [215, -880, 160, -830, 118, -812, 90, -900, 60, -985],
+  } })
+  let time = 0
+  const move = () => {
+    const turn = Math.sin(time / 4) * 40
+    send({ type: 'map', map: { x: 195 + Math.sin(time / 10) * speed * 10, y: -934, view: 20 + turn, facing: 20 + turn * 1.4, range: speed ? 240 : 120 } })
+    time += 0.1
+  }
+  move()
+  if (speed) drive = window.setInterval(move, 100)
+}
+
+/** The loading screen in a frame, with the messages of the game. Closes itself. */
+function showLoading() {
+  const frame = document.createElement('iframe')
+  frame.src = '/loading/index.html'
+  frame.style.cssText = 'position: fixed; inset: 0; z-index: 9999; width: 100%; height: 100%; border: 0'
+  document.body.append(frame)
+  let step = 0
+  const timer = setInterval(() => {
+    const tell = (message: object) => frame.contentWindow?.postMessage(message, '*')
+    if (step === 5) tell({ eventName: 'startInitFunction', type: 'INIT_BEFORE_MAP_LOADED' })
+    if (step === 25) tell({ eventName: 'performMapLoadFunction', idx: 1 })
+    if (step === 55) tell({ eventName: 'startInitFunction', type: 'INIT_AFTER_MAP_LOADED' })
+    if (step === 80) tell({ eventName: 'startInitFunction', type: 'INIT_SESSION' })
+    if (step <= 95) tell({ eventName: 'loadProgress', loadFraction: step / 100 })
+    if (step === 110) tell({ eventName: 'mrvx:done' })
+    if (++step > 119) {
+      clearInterval(timer)
+      frame.remove()
+    }
+  }, 80)
+}
 
 let dialogId = 0
 let itemId = 0
@@ -67,6 +110,9 @@ const skinLimits = (values: Record<string, number>) => Object.fromEntries(
 )
 
 const scenarios: Record<string, Record<string, () => void>> = {
+  Chargement: {
+    'Voir (10 s)': showLoading,
+  },
   Personnages: {
     'Aucun': () => characters(0),
     '2 sur 3': () => characters(2),
@@ -87,6 +133,21 @@ const scenarios: Record<string, Record<string, () => void>> = {
     'Nouveau (H)': () => openSkin(true, 'm'),
     'Modifier (F)': () => openSkin(false, 'f'),
     'Fermer': () => send({ type: 'skin' }),
+  },
+  HUD: {
+    'À pied': () => showHud({}),
+    'Rappel': () => showHud({ health: 100, money: { cash: 1240, bank: 58300 } }, 0),
+    'Blessé': () => showHud({ health: 22, stamina: 60 }),
+    'Fusillade': () => showHud({ health: 68, armour: 45, ammo: { clip: 12, reserve: 84 } }),
+    'Paiement': () => showHud({ money: { cash: 1190, bank: 58300, change: { account: 'cash', amount: -50 } } }),
+    'Salaire': () => showHud({ money: { cash: 1240, bank: 58620, change: { account: 'bank', amount: 320 } } }),
+    'Véhicule': () => showHud({ speed: 98, unit: 'km/h' }, 27),
+    'Sous l’eau': () => showHud({ stamina: 80, oxygen: 35 }),
+    'Tout': () => showHud({
+      health: 68, armour: 45, stamina: 60, oxygen: 90, ammo: { clip: 12, reserve: 84 },
+      money: { cash: 1250000, bank: 98400300, change: { account: 'bank', amount: 320 } }, speed: 128, unit: 'km/h',
+    }, 27),
+    'Masqué': () => { clearInterval(drive); send({ type: 'player' }); send({ type: 'map' }) },
   },
   Notifications: {
     'Succès': () => notify({ type: 'success', title: 'Véhicule rangé', message: 'Sultan RS, garage de Legion Square' }),

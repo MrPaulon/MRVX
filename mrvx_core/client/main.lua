@@ -32,6 +32,8 @@ CreateThread(function()
     -- Messages sent before the page has loaded would be lost.
     while not (uiLoaded and NetworkIsSessionStarted()) do Wait(100) end
     DoScreenFadeOut(0)
+    SendLoadingScreenMessage(json.encode({ eventName = 'mrvx:done' }))
+    Wait(800) -- the page fades out
     ShutdownLoadingScreen()
     ShutdownLoadingScreenNui()
     TriggerServerEvent('mrvx:ready')

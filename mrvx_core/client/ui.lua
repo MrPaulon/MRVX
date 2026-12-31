@@ -15,6 +15,11 @@ function SetInterface(name)
     SetNuiFocus(name ~= nil, name ~= nil)
 end
 
+---@return boolean covers the game; menus, forms and confirmations do not
+function IsInterfaceOpen()
+    return interface ~= nil and interface ~= 'dialog'
+end
+
 function CloseDialog(result)
     if not dialog then return end
     local answer = dialog.answer
