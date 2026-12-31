@@ -1,7 +1,7 @@
 -- 3D prompts pinned to places and entities. An off-screen page (web/src/Prompt.tsx) renders the open prompt and
 -- the game paints it at the point itself, so it never lags behind the camera.
 local TXD = 'mrvx_prompts'
-local WIDTH, HEIGHT, ANCHOR = 800, 240, 56 -- page size and centre of the tile in pixels at 1080p, see prompt.css
+local WIDTH, HEIGHT, ANCHOR = 620, 186, 43.4 -- page size and centre of the tile in pixels at 1080p, see prompt.css
 local USE = 51 -- INPUT_CONTEXT: E, right on the d-pad
 local NEXT, PREVIOUS = { 16, 173 }, { 17, 172 } -- mouse wheel, arrows, d-pad
 local BLOCKED = { 14, 15, 16, 17, 27, 172, 173 } -- weapon wheel and phone, while the prompt can be scrolled
@@ -182,7 +182,7 @@ local function frame()
 
     for _, other in ipairs(near) do
         if other.point ~= shown and isAlive(other.point) then
-            local size = other.reachable and 22 or 14
+            local size = other.reachable and 17 or 12
             draw(other.point, 'dot', size, size, 0, 220)
         end
     end

@@ -57,7 +57,7 @@ setr sv_showBusySpinnerOnLoadingScreen false
 
 ## Choix du personnage
 
-Chaque emplacement a son décor, à tour de rôle : assis à un arrêt de bus, accoudé à la barrière de la jetée, dans un canapé sur son téléphone, puis assis sur la plage. Le personnage y porte sa vraie apparence. Flèches pour changer, `Entrée` pour jouer, `Suppr` pour supprimer.
+Les décors sont tirés au sort à chaque ouverture de la sélection, sans répétition tant que tous n'ont pas servi : assis à un arrêt de bus, accoudé à la barrière de la jetée, dans un canapé sur son téléphone, ou assis sur la plage. Le personnage y porte sa vraie apparence. Flèches pour changer, `Entrée` pour jouer, `Suppr` pour supprimer.
 
 Dans **Paramètres > Décors**, un admin se place à l'endroit voulu et clique sur « Utiliser ma position » : la caméra s'adapte. Pour ajouter un décor, complète `SCENES` dans `mrvx_core/client/selection.lua` et ajoute sa position dans `mrvx_core/server/settings.lua`.
 
@@ -331,7 +331,24 @@ pnpm build  # à lancer avant chaque commit qui touche l'interface
 
 Le panneau de debug déclenche chaque interface et affiche ce qu'elle envoie au jeu. Pour y ajouter un cas, complète `scenarios` dans `mrvx_core/web/src/Debug.tsx`. Il est absent de la version compilée.
 
-## Tests
+## Tests en jeu
+
+La ressource `mrvx_test` sert à essayer chaque interface en jeu. Ajoute `ensure mrvx_test` après `mrvx_core` sur ton serveur de développement, et ne la lance pas sur un serveur ouvert aux joueurs. Il faut le grade `admin` ou `god`.
+
+`/test` ouvre la liste, `/test <nom>` lance un test directement :
+
+| Nom | Ce qui s'affiche |
+|---|---|
+| `menu`, `longmenu`, `form`, `confirm`, `danger` | Menus, formulaire et confirmations |
+| `notify`, `progress`, `progressmove`, `hint` | Notifications, barres de progression et touche à afficher |
+| `prompt`, `promptped` | Prompts 3D devant toi, puis sur un personnage qui marche |
+| `hud`, `vehicle`, `money` | Santé, gilet, munitions, vitesse, minicarte et argent |
+| `skin`, `dashboard` | Éditeur d'apparence et dashboard |
+| `clear` | Retire ce que les tests ont créé et rend la santé et le gilet d'avant |
+
+La réponse de chaque menu, formulaire, confirmation ou progression s'affiche en notification et dans la console F8. Pour ajouter un test, complète `tests` dans `mrvx_test/client.lua`.
+
+## Tests automatiques
 
 ```bash
 lua tests/run.lua
@@ -340,4 +357,5 @@ lua tests/ui.lua
 lua tests/skin.lua
 lua tests/selection.lua
 lua tests/hud.lua
+lua tests/test_commands.lua
 ```

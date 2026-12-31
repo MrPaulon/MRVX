@@ -45,7 +45,7 @@ local groups = {
                 description = 'Assis : place-toi à moins de 3 mètres d\'un banc ou d\'un abribus.' },
             { key = 'scene.pier', label = 'Jetée', type = 'position', public = true,
                 default = { x = -1858.5, y = -1190.4, z = 13.04, heading = 50.0 },
-                description = 'Accoudé : place-toi face à une barrière, à moins de 3 mètres.' },
+                description = 'Accoudé : place-toi face à une barrière, à moins de 4 mètres.' },
             { key = 'scene.home', label = 'Maison', type = 'position', public = true,
                 default = { x = -802.5, y = 172.6, z = 72.84, heading = 301.0 },
                 description = 'Assis sur son téléphone : place-toi à moins de 3 mètres d\'un canapé ou d\'une chaise.' },

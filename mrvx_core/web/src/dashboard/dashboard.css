@@ -35,7 +35,7 @@
 .close:hover { color: var(--text); background: var(--hover); }
 
 /* List on the left, detail on the right, each scrolling on its own */
-.section { display: grid; flex: 1; grid-template-columns: 22rem minmax(0, 1fr); min-height: 0; }
+.section { display: grid; flex: 1; grid-template-columns: 24rem minmax(0, 1fr); min-height: 0; }
 .section[hidden] { display: none; }
 .section aside {
   display: flex;
@@ -100,9 +100,9 @@
 .identity .avatar { width: 5rem; height: 5rem; font-size: 1.6rem; }
 .identity .avatar::after { right: 0.1rem; bottom: 0.1rem; width: 1.3rem; height: 1.3rem; }
 .identity p { color: var(--muted); }
-.license { font-size: 0.85rem; user-select: text; overflow-wrap: anywhere; }
+.license { font-size: 0.95rem; user-select: text; overflow-wrap: anywhere; }
 
-.badge { flex: none; padding: 0.2rem 0.65rem; border-radius: 2rem; font-size: 0.85rem; font-weight: 600; color: var(--success); background: var(--success-tint); }
+.badge { flex: none; padding: 0.2rem 0.65rem; border-radius: 2rem; font-size: 0.95rem; font-weight: 600; color: var(--success); background: var(--success-tint); }
 .badge.staff { color: var(--accent-text); background: var(--accent-tint); }
 h2 .badge { margin-left: 0.75rem; vertical-align: middle; letter-spacing: 0; }
 .item[aria-pressed='true'] .badge.staff { background: #322b5e; }

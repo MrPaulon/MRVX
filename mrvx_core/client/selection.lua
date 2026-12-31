@@ -1,15 +1,18 @@
 -- Character selection: shows the highlighted character alive in a scene of the map.
 -- Places come from the settings (scene.<name>), the rest from here. `camera`: metres in front of the character,
--- to its left (negative) or right, and above its chest.
+-- to its left (negative) or right, and above its head. The other side is used when something is in the way.
 local SCENES = {
-    { name = 'bus', pose = 'seat', hour = 8, camera = { 3.2, 1.0, 0.25 } },
-    { name = 'pier', pose = 'lean', hour = 19, camera = { 0.2, 2.4, 0.2 } },
-    { name = 'home', pose = 'seat', phone = true, hour = 21, camera = { 2.2, 0.9, 0.3 } },
-    { name = 'beach', pose = 'WORLD_HUMAN_PICNIC', hour = 17, camera = { 2.8, -1.2, 0.3 } },
+    { name = 'bus', pose = 'seat', hour = 8, camera = { 3.0, 1.0, -0.05 } },
+    { name = 'pier', pose = 'lean', hour = 19, camera = { 0.0, 3.0, -0.1 } },
+    { name = 'home', pose = 'seat', phone = true, hour = 21, camera = { 2.7, 0.9, 0.05 } },
+    { name = 'beach', pose = 'WORLD_HUMAN_PICNIC', hour = 17, camera = { 2.7, -1.2, 0.1 } },
 }
 local STANDING = 'WORLD_HUMAN_STAND_MOBILE' -- when there is no seat after all
-local CHEST = 24818
-local RIGHT_HAND = 28422
+local HEAD, PELVIS, RIGHT_HAND = 31086, 11816, 28422
+local FOV = 38.0
+local HEAD_AT = 0.14 -- top of the head on the screen, 0 being the top edge: the page covers the bottom
+local THROUGH_FENCES = 7 -- shape test: ignores glass and see-through surfaces, railings included
+local HIT_FENCES = 4
 
 local list = {}
 local active, running = false, false
@@ -26,10 +29,16 @@ local function waitFor(ready, timeout)
     return active
 end
 
+---@param radius number
+---@param options integer THROUGH_FENCES or HIT_FENCES
 ---@return vector3? what stands between two points
-local function obstacle(from, to, ignored)
-    local ray = StartShapeTestCapsule(from.x, from.y, from.z, to.x, to.y, to.z, 0.12, 1 + 16, ignored, 7) -- map and objects
-    local _, hit, coords = GetShapeTestResult(ray)
+local function obstacle(from, to, radius, options)
+    local ray = StartShapeTestCapsule(from.x, from.y, from.z, to.x, to.y, to.z, radius, 1 + 16, actor, options) -- map and objects
+    local status, hit, coords
+    waitFor(function()
+        status, hit, coords = GetShapeTestResult(ray)
+        return status ~= 1 -- the game may need a few frames
+    end, 200)
     return (hit == true or hit == 1) and coords or nil
 end
 
@@ -61,47 +70,93 @@ function poses.seat(at, scene)
     waitFor(function() return IsPedUsingAnyScenario(actor) end, 1500)
     if not IsPedUsingAnyScenario(actor) then
         SetEntityCoordsNoOffset(actor, at.x, at.y, at.z, false, false, false)
-        TaskStartScenarioInPlace(actor, STANDING, 0, true)
-    elseif scene.phone and loadAnimation('cellphone@') then
+        TaskStartScenarioInPlace(actor, STANDING, 0, false)
+    elseif scene.phone and loadAnimation('anim@cellphone@in_car@ps') then -- made for someone seated
         local model = loadModel('prop_npc_phone_02')
         phone = CreateObject(model, at.x, at.y, at.z, false, false, false)
         AttachEntityToEntity(phone, actor, GetPedBoneIndex(actor, RIGHT_HAND), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
             true, true, false, true, 1, true)
         SetModelAsNoLongerNeeded(model)
-        TaskPlayAnim(actor, 'cellphone@', 'cellphone_text_read_base', 8.0, -8.0, -1, 49, 0.0, false, false, false) -- arms only
+        TaskPlayAnim(actor, 'anim@cellphone@in_car@ps', 'cellphone_text_in', 8.0, -8.0, -1, 50, 0.0, false, false, false) -- arms only, held
     end
 end
 
--- Steps forward to the railing, up to 3 metres away.
+local function direction(heading)
+    local angle = math.rad(heading)
+    return -math.sin(angle), math.cos(angle)
+end
+
+---Distance to a railing in this direction: at the waist, nothing above, and wide enough to lean on.
+local function railingAhead(at, heading)
+    local x, y = direction(heading)
+    ---@param side number metres to the right
+    local function probe(side, height, reach)
+        local from = { x = at.x + y * side, y = at.y - x * side, z = at.z + height }
+        local hit = obstacle(from, { x = from.x + x * reach, y = from.y + y * reach, z = from.z }, 0.2, HIT_FENCES) -- thick: must not slip between two bars
+        return hit and (hit.x - from.x) * x + (hit.y - from.y) * y
+    end
+    local distance = probe(0.0, 0.05, 4.0)
+    if not distance or probe(0.0, 0.6, distance + 0.3) then return nil end
+    for _, side in ipairs { -0.5, 0.5 } do -- a bin or a post is not a railing
+        local beside = probe(side, 0.05, 4.0)
+        if not beside or math.abs(beside - distance) > 0.25 then return nil end
+    end
+    return distance
+end
+
+-- Walks up to the closest railing, up to 4 metres away, and faces it: the shortest way is the straight one.
 function poses.lean(at)
-    local facing = math.rad(at.heading)
-    local x, y = -math.sin(facing), math.cos(facing)
-    local waist = { x = at.x, y = at.y, z = at.z - 0.1 }
-    local railing = obstacle(waist, { x = at.x + x * 3, y = at.y + y * 3, z = waist.z }, actor)
-    if railing then
-        SetEntityCoordsNoOffset(actor, railing.x - x * 0.45, railing.y - y * 0.45, at.z, false, false, false)
+    local heading, distance
+    for turn = -60, 60, 10 do
+        local found = railingAhead(at, at.heading + turn)
+        if found and (not distance or found < distance) then heading, distance = at.heading + turn, found end
     end
+    if not distance or not loadAnimation('amb@prop_human_bum_shopping_cart@male@idle_a') then
+        return TaskStartScenarioInPlace(actor, STANDING, 0, false) -- never leaning on nothing
+    end
+    local x, y = direction(heading)
+    SetEntityHeading(actor, heading)
+    SetEntityCoordsNoOffset(actor, at.x + x * (distance - 0.42), at.y + y * (distance - 0.42), at.z, false, false, false)
     FreezeEntityPosition(actor, true)
-    if loadAnimation('amb@prop_human_bum_shopping_cart@male@idle_a') then
-        TaskPlayAnim(actor, 'amb@prop_human_bum_shopping_cart@male@idle_a', 'idle_c', 8.0, -8.0, -1, 1, 0.0, false, false, false)
-    end
+    TaskPlayAnim(actor, 'amb@prop_human_bum_shopping_cart@male@idle_a', 'idle_c', 8.0, -8.0, -1, 1, 0.0, false, false, false)
+end
+
+---Waits until the character has stopped moving: sitting down can take a few seconds.
+local function waitUntilSettled()
+    waitFor(function() return false end, 700) -- the pose needs a moment to start
+    local last, since = GetPedBoneCoords(actor, HEAD, 0.0, 0.0, 0.0), GetGameTimer()
+    waitFor(function()
+        local head = GetPedBoneCoords(actor, HEAD, 0.0, 0.0, 0.0)
+        if math.abs(head.x - last.x) + math.abs(head.y - last.y) + math.abs(head.z - last.z) > 0.06 then
+            last, since = head, GetGameTimer()
+        end
+        return GetGameTimer() - since >= 500
+    end, 5000)
 end
 
 -- From where the character really ended up, so a scene moved in the settings needs no camera setting.
 local function aimCamera(scene)
-    local chest, facing = GetPedBoneCoords(actor, CHEST, 0.0, 0.0, 0.0), math.rad(GetEntityHeading(actor))
-    local x, y = -math.sin(facing), math.cos(facing)
+    local head, pelvis = GetPedBoneCoords(actor, HEAD, 0.0, 0.0, 0.0), GetPedBoneCoords(actor, PELVIS, 0.0, 0.0, 0.0)
+    local middle = { x = (head.x + pelvis.x) / 2, y = (head.y + pelvis.y) / 2, z = head.z - 0.1 }
+    local x, y = direction(GetEntityHeading(actor))
     local ahead, right, up = table.unpack(scene.camera)
-    local from = { x = chest.x + x * ahead + y * right, y = chest.y + y * ahead - x * right, z = chest.z + up }
-    local wall = obstacle(chest, from, actor)
-    if wall then
-        from = { x = wall.x + (chest.x - wall.x) * 0.1, y = wall.y + (chest.y - wall.y) * 0.1, z = wall.z }
+
+    local from, distance
+    for _, side in ipairs { right, -right } do
+        local place = { x = middle.x + x * ahead + y * side, y = middle.y + y * ahead - x * side, z = head.z + up }
+        local wall = obstacle(middle, place, 0.12, THROUGH_FENCES)
+        if wall then
+            place = { x = wall.x + (middle.x - wall.x) * 0.1, y = wall.y + (middle.y - wall.y) * 0.1, z = wall.z }
+        end
+        local length = math.sqrt((middle.x - place.x) ^ 2 + (middle.y - place.y) ^ 2)
+        if not from or length > distance + 0.1 then from, distance = place, length end
+        if not wall then break end
     end
 
-    local distance = math.sqrt((chest.x - from.x) ^ 2 + (chest.y - from.y) ^ 2)
+    local visible = 2 * distance * math.tan(math.rad(FOV / 2)) -- height of what the screen shows, in metres
     SetCamCoord(cam, from.x, from.y, from.z)
-    PointCamAtCoord(cam, chest.x, chest.y, chest.z - 0.3) -- low: the page covers the bottom of the screen
-    SetCamFov(cam, 38.0)
+    PointCamAtCoord(cam, middle.x, middle.y, head.z + 0.2 - (0.5 - HEAD_AT) * visible)
+    SetCamFov(cam, FOV)
     SetCamUseShallowDofMode(cam, true) -- blurs the background
     SetCamNearDof(cam, 0.3)
     SetCamFarDof(cam, distance + 3.0)
@@ -148,16 +203,26 @@ local function build(target)
     if poses[scene.pose] then
         poses[scene.pose](at, scene)
     else
-        TaskStartScenarioInPlace(actor, scene.pose, 0, true)
+        TaskStartScenarioInPlace(actor, scene.pose, 0, false) -- already in place: no sitting down
     end
-    waitFor(function() return false end, 700) -- until settled, the camera follows the chest
+    waitUntilSettled()
     local from = aimCamera(scene)
     DoScreenFadeIn(400)
     return from
 end
 
+---A new order each time the selection opens. Until it closes, each slot keeps its scene.
+local function shuffleScenes()
+    math.randomseed(GetGameTimer())
+    for i = #SCENES, 2, -1 do
+        local j = math.random(i)
+        SCENES[i], SCENES[j] = SCENES[j], SCENES[i]
+    end
+end
+
 local function run()
     running = true
+    shuffleScenes()
     cam = CreateCam('DEFAULT_SCRIPTED_CAMERA', true)
     ShakeCam(cam, 'HAND_SHAKE', 0.15)
     RenderScriptCams(true, false, 0, true, true)
