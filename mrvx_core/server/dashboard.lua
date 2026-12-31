@@ -113,6 +113,11 @@ onlineAction('players.bring', 'players', function(src, target)
     return true
 end)
 
+onlineAction('players.skin', 'characters', function(src, target)
+    if not EditSkin(src, target) then return nil, "Ce joueur n'a pas encore de personnage en jeu." end
+    return true
+end)
+
 action('staff.set', { 'staff' }, function(src, data) return Staff.set(src, data.license, data.rank) end)
 
 -- Characters ------------------------------------------------------------------

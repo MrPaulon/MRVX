@@ -35,7 +35,7 @@ local function saveQuery(rows)
         UPDATE mrvx_characters c JOIN (%s) saved ON saved.id = c.id
         SET c.cash = saved.cash, c.bank = saved.bank, c.x = saved.x, c.y = saved.y, c.z = saved.z,
             c.heading = saved.heading, c.job = saved.job, c.grade = saved.grade,
-            c.faction = saved.faction, c.faction_grade = saved.faction_grade
+            c.faction = saved.faction, c.faction_grade = saved.faction_grade, c.last_played = CURRENT_TIMESTAMP
     ]]):format(table.concat(selects, ' UNION ALL ')), values
 end
 
@@ -119,11 +119,13 @@ local function publicData(c)
 end
 
 local function sendCharacters(src, message)
-    local list = MySQL.query.await([[
-        SELECT id, first_name AS firstName, last_name AS lastName,
-               DATE_FORMAT(birthdate, '%Y-%m-%d') AS birthdate
-        FROM mrvx_characters WHERE license = ? ORDER BY id
-    ]], { sessions[src].license })
+    local list = {}
+    for i, row in ipairs(Characters.ofAccount(sessions[src].license)) do
+        list[i] = publicData(row)
+        list[i].playedAgo = row.playedAgo -- minutes, nil when never saved
+        list[i].appearance = row.appearance and Appearance.clean(json.decode(row.appearance))
+    end
+    if not sessions[src] then return end -- left meanwhile
     TriggerClientEvent('mrvx:characters', src, list, Settings.maxCharacters, message)
 end
 
@@ -168,7 +170,7 @@ local function loadCharacter(src, session, id)
         local c = MySQL.single.await([[
             SELECT id, first_name AS firstName, last_name AS lastName,
                    DATE_FORMAT(birthdate, '%Y-%m-%d') AS birthdate, sex, cash, bank, x, y, z, heading, job, grade,
-                   faction, faction_grade AS factionGrade
+                   faction, faction_grade AS factionGrade, appearance
             FROM mrvx_characters WHERE id = ? AND license = ?
         ]], { id, session.license })
         if sessions[src] ~= session then return end -- left while loading
@@ -181,10 +183,12 @@ local function loadCharacter(src, session, id)
         c.faction, c.factionGrade = Factions.resolve(c.faction, c.factionGrade)
         c.position = { x = c.x, y = c.y, z = c.z, heading = c.heading }
         c.x, c.y, c.z, c.heading = nil, nil, nil, nil
+        c.appearance = c.appearance and Appearance.clean(json.decode(c.appearance))
         characters[src] = c
 
-        SetPlayerRoutingBucket(src, 0)
-        TriggerClientEvent('mrvx:characterLoaded', src, publicData(c), c.position)
+        -- A new character stays alone until its appearance is saved
+        SetPlayerRoutingBucket(src, c.appearance and 0 or src)
+        TriggerClientEvent('mrvx:characterLoaded', src, publicData(c), c.position, c.appearance)
         TriggerEvent('mrvx:characterLoaded', src, publicData(c))
     end)
 end
@@ -247,9 +251,21 @@ MRVX.onNet('mrvx:createCharacter', {
     end)
 end)
 
+MRVX.onNet('mrvx:deleteCharacter', { cooldown = 500, args = { 'integer' } }, function(src, id)
+    exclusive(src, function(session)
+        local done, message = Characters.deleteOwn(session.license, id)
+        if not done then return TriggerClientEvent('mrvx:selectionError', src, message) end
+        print(('[mrvx] %s (%d) deleted their character %d'):format(GetPlayerName(src), src, id))
+        if sessions[src] == session then sendCharacters(src) end
+    end)
+end)
+
 -- Until the client has teleported, its ped position is meaningless and must not be saved.
 MRVX.onNet('mrvx:spawned', { cooldown = 1000, args = {} }, function(src)
-    if characters[src] then characters[src].spawned = true end
+    local c = characters[src]
+    if not c then return end
+    c.spawned = true
+    if not c.appearance then OpenSkin(src) end
 end)
 
 AddEventHandler('playerDropped', function()
@@ -378,6 +394,11 @@ end)
 
 -- Administration: these work whether or not the character is in game -----------
 
+---@return table? the character itself, not a copy
+function Characters.live(src)
+    return characters[src]
+end
+
 function Characters.findPlayer(license)
     for src, session in pairs(sessions) do
         if session.license == license then return src end
@@ -394,8 +415,9 @@ end
 function Characters.ofAccount(license)
     local list = MySQL.query.await([[
         SELECT id, first_name AS firstName, last_name AS lastName,
-               DATE_FORMAT(birthdate, '%Y-%m-%d') AS birthdate, cash, bank, job, grade,
-               faction, faction_grade AS factionGrade
+               DATE_FORMAT(birthdate, '%Y-%m-%d') AS birthdate, sex, cash, bank, job, grade,
+               faction, faction_grade AS factionGrade, appearance,
+               TIMESTAMPDIFF(MINUTE, last_played, CURRENT_TIMESTAMP) AS playedAgo
         FROM mrvx_characters WHERE license = ? ORDER BY id
     ]], { license })
     for _, row in ipairs(list) do
@@ -478,6 +500,20 @@ function Characters.delete(id)
     end, function()
         MySQL.update.await('DELETE FROM mrvx_characters WHERE id = ?', { id })
         return true
+    end)
+end
+
+---For the player themself: only their own characters, and not right after creating them.
+function Characters.deleteOwn(license, id)
+    return edit(id, function()
+        return nil, 'Ce personnage est en jeu.'
+    end, function()
+        local deleted = MySQL.update.await([[
+            DELETE FROM mrvx_characters
+            WHERE id = ? AND license = ? AND created_at <= CURRENT_TIMESTAMP - INTERVAL ? HOUR
+        ]], { id, license, Settings.deleteAfter })
+        if deleted > 0 then return true end
+        return nil, ('Un personnage ne peut être supprimé que %d h après sa création.'):format(Settings.deleteAfter)
     end)
 end
 

@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { answer } from './debugServer'
 import { DebugPrompt, type PromptScene } from './DebugPrompt'
-import type { Character, DialogData, Notification, NuiMessage } from './nui'
+import type { Character, DialogData, Notification, NuiMessage, SkinData } from './nui'
+import { tabs } from './skin/tabs'
 import './debug.css'
 
 const send = (message: NuiMessage) => window.postMessage(message)
@@ -11,9 +12,9 @@ const notify = (notification: Partial<Notification>) =>
   send({ type: 'notify', notification: { type: 'info', message: 'Message', duration: 5000, ...notification } })
 
 const people: Character[] = [
-  { id: 1, firstName: 'Élodie', lastName: 'Marchand', birthdate: '1990-02-28' },
-  { id: 2, firstName: 'Marc', lastName: 'Leroy', birthdate: '1985-11-03' },
-  { id: 3, firstName: 'Maximilien-Alexandre', lastName: 'De La Rochefoucauld-Montmorency', birthdate: '1972-07-14' },
+  { id: 1, firstName: 'Élodie', lastName: 'Marchand', birthdate: '1990-02-28', cash: 1240, bank: 58300, job: { label: 'Police', gradeLabel: 'Officier' }, playedAgo: 20 },
+  { id: 2, firstName: 'Marc', lastName: 'Leroy', birthdate: '1985-11-03', cash: 80, bank: 5130, playedAgo: 4320 },
+  { id: 3, firstName: 'Maximilien-Alexandre', lastName: 'De La Rochefoucauld-Montmorency', birthdate: '1972-07-14', cash: 1250000, bank: 98400300, job: { label: 'Mécanicien', gradeLabel: 'Patron' }, faction: { label: 'Ballas', gradeLabel: 'Lieutenant' } },
 ]
 const characters = (count: number, max = 3, message?: string) =>
   send({
@@ -44,6 +45,27 @@ function startProgress(label: string, duration: number, canCancel = false) {
   progressTimer = window.setTimeout(() => send({ type: 'progress' }), duration)
 }
 
+/** Stand-in for client/skin.lua: made-up limits, and textures that depend on the garment. */
+function openSkin(required: boolean, sex: 'm' | 'f') {
+  const skin: SkinData = { required, sex, values: {}, limits: {}, palettes: { hair: [], makeup: [] } }
+  const add = (key: string, min: number, max: number, value: number) => { skin.limits[key] = { min, max }; skin.values[key] = value }
+  for (const { key, ends, texture, opacity, colors } of tabs.flatMap((tab) => tab.fields)) {
+    const canBeNone = /^(overlay|prop)/.test(key)
+    if (key.startsWith('feature')) add(key, -100, 100, 0)
+    else add(key, canBeNone ? -1 : 0, ends ? 100 : texture ? 240 : 23, key === 'mother' ? 21 : ends ? 50 : canBeNone ? -1 : 0)
+    if (texture) add(`${key}_texture`, 0, 5, 0)
+    if (opacity) add(`${key}_opacity`, 0, 100, 100)
+    for (const color of colors ?? []) add(color.key, 0, 63, 0)
+  }
+  skin.palettes.hair = Array.from({ length: 64 }, (_, i) => `hsl(${20 + i / 2}, ${20 + (i % 16) * 3}%, ${8 + i}%)`)
+  skin.palettes.makeup = Array.from({ length: 64 }, (_, i) => `hsl(${(330 + i * 3) % 360}, 65%, ${25 + (i % 16) * 3}%)`)
+  send({ type: 'close' })
+  send({ type: 'skin', skin })
+}
+const skinLimits = (values: Record<string, number>) => Object.fromEntries(
+  Object.entries(values).filter(([key]) => /^(component|prop)\d+$/.test(key)).map(([key, value]) => [`${key}_texture`, { min: 0, max: Math.max(0, value % 8) }]),
+)
+
 const scenarios: Record<string, Record<string, () => void>> = {
   Personnages: {
     'Aucun': () => characters(0),
@@ -60,6 +82,11 @@ const scenarios: Record<string, Record<string, () => void>> = {
     'Admin': () => send({ type: 'dashboard', permissions: ['players', 'kick', 'characters', 'jobs', 'factions'] }),
     'Modérateur': () => send({ type: 'dashboard', permissions: ['players', 'kick'] }),
     'Support': () => send({ type: 'dashboard', permissions: ['players'] }),
+  },
+  Apparence: {
+    'Nouveau (H)': () => openSkin(true, 'm'),
+    'Modifier (F)': () => openSkin(false, 'f'),
+    'Fermer': () => send({ type: 'skin' }),
   },
   Notifications: {
     'Succès': () => notify({ type: 'success', title: 'Véhicule rangé', message: 'Sultan RS, garage de Legion Square' }),
@@ -152,7 +179,9 @@ function Debug() {
     function onPost(event: Event) {
       const { name, data, resolve } = (event as CustomEvent).detail
       setCalls((current) => [`${name} ${JSON.stringify(data)}`, ...current].slice(0, 5))
-      resolve(name === 'request' ? answer(data) : {})
+      resolve(name === 'request' ? answer(data) : name === 'skinSet' ? { limits: skinLimits(data.values) } : {})
+      if (name === 'delete') characters(1)
+      if (name === 'skinSave' || name === 'skinCancel') send({ type: 'skin' })
       // The server accepts everything here; use "Erreur" to see a refusal.
       if (name === 'dialogResult') send({ type: 'dialog' })
       if (name === 'select' || name === 'create') send({ type: 'close' })

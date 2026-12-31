@@ -3,6 +3,11 @@ export type Character = {
   firstName: string
   lastName: string
   birthdate: string // YYYY-MM-DD
+  cash: number
+  bank: number
+  job?: { label: string; gradeLabel: string }
+  faction?: { label: string; gradeLabel: string }
+  playedAgo?: number // minutes, absent when never saved
 }
 
 export type Notification = {
@@ -53,6 +58,15 @@ export type DialogData = { id: number; title: string } & (
 export type Progress = { label: string; duration: number; canCancel?: boolean; cancelKey?: string }
 export type Hint = { label: string; key?: string }
 
+/** Keys: see lib/appearance.lua and skin/tabs.ts */
+export type SkinData = {
+  required: boolean // new character: no way out without saving
+  sex: 'm' | 'f'
+  values: Record<string, number>
+  limits: Record<string, { min: number; max: number }>
+  palettes: { hair: string[]; makeup: string[] } // CSS colours
+}
+
 // Sent by the client scripts with SendNUIMessage
 export type NuiMessage =
   | { type: 'characters'; list: Character[]; max: number; message?: string }
@@ -64,6 +78,7 @@ export type NuiMessage =
   | { type: 'dialog'; dialog?: DialogData }
   | { type: 'progress'; progress?: Progress }
   | { type: 'hint'; hint?: Hint }
+  | { type: 'skin'; skin?: SkinData }
 
 /** Sent to the prompt page by client/prompts.lua */
 export type PromptState = {

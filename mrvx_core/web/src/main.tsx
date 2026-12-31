@@ -4,6 +4,7 @@ import { Dashboard } from './dashboard/Dashboard'
 import { Dialog } from './Dialog'
 import { Hud } from './Hud'
 import { Notifications } from './Notifications'
+import { Skin } from './skin/Skin'
 import './style.css'
 
 if (location.hash === '#prompt') {
@@ -14,6 +15,7 @@ if (location.hash === '#prompt') {
     <>
       <App />
       <Dashboard />
+      <Skin />
       <Dialog />
       <Hud />
       <Notifications />

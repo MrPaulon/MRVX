@@ -41,6 +41,14 @@ Il n'y a pas de fichier de configuration : tout se règle en jeu, depuis le dash
 
 Ouvre-le avec `F10` ou `/dashboard`, une fois ton personnage en jeu. Les changements s'appliquent immédiatement, sont enregistrés en base et sont écrits dans la console du serveur avec le nom de l'administrateur.
 
+## Choix du personnage
+
+Chaque emplacement a son décor, à tour de rôle : assis à un arrêt de bus, accoudé à la barrière de la jetée, dans un canapé sur son téléphone, puis assis sur la plage. Le personnage y porte sa vraie apparence. Flèches pour changer, `Entrée` pour jouer, `Suppr` pour supprimer.
+
+Dans **Paramètres > Décors**, un admin se place à l'endroit voulu et clique sur « Utiliser ma position » : la caméra s'adapte. Pour ajouter un décor, complète `SCENES` dans `mrvx_core/client/selection.lua` et ajoute sa position dans `mrvx_core/server/settings.lua`.
+
+Un joueur ne peut supprimer un personnage que 24 h après l'avoir créé, pour qu'il n'en recrée pas afin de cumuler l'argent de départ. Ce délai se règle dans **Paramètres > Personnages**.
+
 ## Grades du staff
 
 Un god attribue les grades dans la fiche d'un joueur, même déconnecté. Droits par défaut :
@@ -64,9 +72,10 @@ Le grade minimum de chaque droit se change dans **Paramètres > Staff**, sauf le
 | `/kick <id> [raison]` | Expulse un joueur |
 | `/goto <id>` | Te téléporte vers un joueur |
 | `/bring <id>` | Téléporte un joueur vers toi |
+| `/skin [id]` | Ouvre l'éditeur d'apparence, pour toi ou pour un joueur |
 | `/setstaff <id ou license:...> <god\|admin\|mod\|sup\|none>` | Change un grade (god ou console du serveur) |
 
-Les commandes suivent les mêmes droits que le dashboard et fonctionnent aussi dans la console du serveur, sauf `goto` et `bring`.
+Les commandes suivent les mêmes droits que le dashboard et fonctionnent aussi dans la console du serveur, sauf `goto`, `bring` et `skin` sans id.
 
 ## API serveur
 
@@ -97,6 +106,7 @@ core:SetFaction(source, 'ballas', 1) -- même fonctionnement que SetJob
 | `mrvx:moneyChanged` | `source, account, delta, balance, reason` |
 | `mrvx:jobChanged` | `source, job` |
 | `mrvx:factionChanged` | `source, faction` |
+| `mrvx:appearanceChanged` | `source, appearance` |
 
 Écoute-les avec `AddEventHandler`, jamais avec `RegisterNetEvent` : un client pourrait sinon les déclencher lui-même.
 
@@ -107,6 +117,19 @@ core:Notify(source, { type = 'success', title = 'Garage', message = 'Véhicule r
 ```
 
 Types : `success`, `error`, `warning`, `info` (par défaut). `title` et `duration` (en ms, 5000 par défaut) sont facultatifs. Utilise `-1` comme joueur pour prévenir tout le monde.
+
+### Apparence
+
+Un nouveau personnage passe par l'éditeur d'apparence à sa première apparition, seul dans son instance, et ne peut pas le fermer sans enregistrer. Un personnage créé avant cette fonction y passe à sa prochaine connexion.
+
+```lua
+core:OpenSkin(source)      -- rouvre l'éditeur complet, false si le joueur n'est pas en jeu
+core:GetAppearance(source) -- nil tant que rien n'est enregistré
+```
+
+Seul le serveur ouvre l'éditeur, et une ouverture ne permet qu'un seul enregistrement. Le personnage est immobile et invincible pendant l'édition : vérifie dans ton script que le joueur a le droit de l'ouvrir. Le serveur contrôle les limites générales, mais ne connaît pas le nombre exact de vêtements installés.
+
+Si ton script change le modèle ou la tenue du joueur, `exports.mrvx_core:ApplyAppearance()` côté client remet l'apparence enregistrée.
 
 ### Événements réseau sécurisés
 
@@ -125,7 +148,7 @@ Types : `string` (1024 octets maximum), `integer`, `number`, `boolean`, ou une f
 
 ## API client
 
-`exports.mrvx_core:GetCharacter()` renvoie une copie pour l'affichage. Les événements `mrvx:characterLoaded` (`character, position`), `mrvx:characterUpdated` (`character`) et `mrvx:moneyChanged` (`account, balance`) sont aussi reçus côté client.
+`exports.mrvx_core:GetCharacter()` renvoie une copie pour l'affichage. Les événements `mrvx:characterLoaded` (`character, position, appearance`), `mrvx:characterUpdated` (`character`) et `mrvx:moneyChanged` (`account, balance`) sont aussi reçus côté client.
 
 `exports.mrvx_core:Notify({ type = 'info', message = 'Bonjour' })` affiche une notification au joueur local.
 
@@ -275,4 +298,6 @@ Le panneau de debug déclenche chaque interface et affiche ce qu'elle envoie au 
 lua tests/run.lua
 lua tests/prompts.lua
 lua tests/ui.lua
+lua tests/skin.lua
+lua tests/selection.lua
 ```

@@ -39,6 +39,9 @@ function Database.prepare()
         "ADD COLUMN job VARCHAR(32) NOT NULL DEFAULT '', ADD COLUMN grade INT NOT NULL DEFAULT 0")
     addColumns('mrvx_characters', 'faction',
         "ADD COLUMN faction VARCHAR(32) NOT NULL DEFAULT '', ADD COLUMN faction_grade INT NOT NULL DEFAULT 0")
+    -- NULL until the player has made one
+    addColumns('mrvx_characters', 'appearance', 'ADD COLUMN appearance TEXT')
+    addColumns('mrvx_characters', 'last_played', 'ADD COLUMN last_played TIMESTAMP NULL')
     for _, name in ipairs { 'mrvx_jobs', 'mrvx_factions' } do
         MySQL.query.await(([[
             CREATE TABLE IF NOT EXISTS %s (

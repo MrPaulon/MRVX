@@ -73,6 +73,7 @@ const actions: Record<string, (data: any) => unknown> = {
   'players.characters': ({ license }) => characters[license] ?? [],
   'players.goto': () => true,
   'players.bring': () => true,
+  'players.skin': () => true,
   'players.kick': ({ license }) => {
     const player = players.find((p) => p.license === license)!
     delete player.id
