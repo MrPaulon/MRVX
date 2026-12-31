@@ -57,7 +57,7 @@ setr sv_showBusySpinnerOnLoadingScreen false
 
 ## Choix du personnage
 
-Chaque emplacement a son décor, à tour de rôle : assis à un arrêt de bus, accoudé à la barrière de la jetée, dans un canapé sur son téléphone, puis assis sur la plage. Le personnage y porte sa vraie apparence. Flèches pour changer, `Entrée` pour jouer, `Suppr` pour supprimer.
+Les décors sont tirés au sort à chaque ouverture de la sélection, sans répétition tant que tous n'ont pas servi : assis à un arrêt de bus, accoudé à la barrière de la jetée, dans un canapé sur son téléphone, ou assis sur la plage. Le personnage y porte sa vraie apparence. Flèches pour changer, `Entrée` pour jouer, `Suppr` pour supprimer.
 
 Dans **Paramètres > Décors**, un admin se place à l'endroit voulu et clique sur « Utiliser ma position » : la caméra s'adapte. Pour ajouter un décor, complète `SCENES` dans `mrvx_core/client/selection.lua` et ajoute sa position dans `mrvx_core/server/settings.lua`.
 
