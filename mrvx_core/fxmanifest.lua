@@ -32,7 +32,8 @@ client_scripts {
     'client/selection.lua',
     'client/dashboard.lua',
     'client/prompts.lua',
+    'client/hud.lua',
 }
 
 ui_page 'web/dist/index.html'
-files { 'web/dist/index.html', 'web/dist/assets/*', 'assets/dot.png' }
+files { 'web/dist/index.html', 'web/dist/assets/*', 'web/dist/map/*', 'assets/dot.png' }

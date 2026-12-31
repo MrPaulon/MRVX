@@ -42,3 +42,5 @@ body[data-scene='day'] { background: linear-gradient(#8fc3ea, #e8dcc0); }
 .debug .debug-toggle { padding: 0; border: 0; font-weight: 600; text-align: left; background: none; }
 .debug-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .debug code { display: block; overflow: hidden; font-size: 0.8rem; text-overflow: ellipsis; white-space: nowrap; color: var(--accent-text); }
+/* The HUD is on the left */
+body:has(.minimap, .vital) .debug { left: 20rem; }

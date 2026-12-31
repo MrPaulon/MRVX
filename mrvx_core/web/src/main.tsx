@@ -4,6 +4,7 @@ import { Dashboard } from './dashboard/Dashboard'
 import { Dialog } from './Dialog'
 import { Hud } from './Hud'
 import { Notifications } from './Notifications'
+import { PlayerHud } from './PlayerHud'
 import { Skin } from './skin/Skin'
 import './style.css'
 
@@ -18,7 +19,7 @@ if (location.hash === '#prompt') {
       <Skin />
       <Dialog />
       <Hud />
-      <Notifications />
+      <PlayerHud><Notifications /></PlayerHud>
     </>,
   )
 

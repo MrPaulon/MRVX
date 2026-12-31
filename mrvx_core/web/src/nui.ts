@@ -58,6 +58,23 @@ export type DialogData = { id: number; title: string } & (
 export type Progress = { label: string; duration: number; canCancel?: boolean; cancelKey?: string }
 export type Hint = { label: string; key?: string }
 
+/** What client/hud.lua shows right now; percentages for the four bars. */
+export type PlayerState = {
+  health?: number
+  armour?: number
+  stamina?: number
+  oxygen?: number
+  ammo?: { clip: number; reserve: number }
+  money?: { cash: number; bank: number; change?: { account: 'cash' | 'bank'; amount: number } }
+  speed?: number
+  unit?: string
+}
+
+/** Metres and degrees; `view` is the camera's direction, `facing` the player's, `range` the radius shown. */
+export type MapState = { x: number; y: number; view: number; facing: number; range: number }
+/** `far` blips stay on the edge when out of range; the route is x, y, x, y... */
+export type MapPoints = { blips: { x: number; y: number; color: string; far: boolean }[]; route: number[] }
+
 /** Keys: see lib/appearance.lua and skin/tabs.ts */
 export type SkinData = {
   required: boolean // new character: no way out without saving
@@ -79,6 +96,9 @@ export type NuiMessage =
   | { type: 'progress'; progress?: Progress }
   | { type: 'hint'; hint?: Hint }
   | { type: 'skin'; skin?: SkinData }
+  | { type: 'player'; player?: PlayerState }
+  | { type: 'map'; map?: MapState }
+  | { type: 'mapPoints'; points: MapPoints }
 
 /** Sent to the prompt page by client/prompts.lua */
 export type PromptState = {

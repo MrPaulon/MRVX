@@ -53,6 +53,31 @@ Dans **Paramètres > Décors**, un admin se place à l'endroit voulu et clique s
 
 Un joueur ne peut supprimer un personnage que 24 h après l'avoir créé, pour qu'il n'en recrée pas afin de cumuler l'argent de départ. Ce délai se règle dans **Paramètres > Personnages**.
 
+## HUD
+
+Chaque élément n'apparaît que lorsqu'il sert :
+
+| Élément | Visible |
+|---|---|
+| Santé, gilet, endurance, oxygène (en haut à gauche) | Quand on est blessé, équipé d'un gilet, essoufflé ou sous l'eau |
+| Munitions (en haut à droite) | Arme à feu en main |
+| Argent (en haut à droite) | 5 secondes après chaque paiement, avec le montant |
+| Vitesse et minicarte (en bas) | En véhicule |
+
+La touche « infos multijoueur » du jeu (`Z` sur un clavier QWERTY, bas de la croix sur manette) rappelle la santé, l'argent et la minicarte pendant 5 secondes. Le HUD remplace celui du jeu et se masque pendant le choix du personnage, l'éditeur d'apparence, le dashboard et la pause.
+
+### Minicarte
+
+La minicarte est affichée en NUI ; celle de GTA V est désactivée. Elle tourne avec la caméra, s'élargit avec la vitesse et montre l'itinéraire GPS ainsi que les blips du jeu, en points de couleur. Un blip créé avec `SetBlipAsShortRange(blip, true)` disparaît hors de portée, les autres restent au bord.
+
+Le fond de carte (`web/public/map`, 256 tuiles, environ 2 Mo) vient de la carte « Atlas » de GTA V, recolorée et débarrassée de ses noms. Les couleurs se changent dans `PALETTE`, au début de `tools/minimap.py`. Pour régénérer les tuiles depuis les images de 8192 px :
+
+```bash
+python3 tools/minimap.py atlas.png grid.png mrvx_core/web/public/map
+```
+
+Relance ensuite `pnpm build`.
+
 ## Grades du staff
 
 Un god attribue les grades dans la fiche d'un joueur, même déconnecté. Droits par défaut :
@@ -304,4 +329,5 @@ lua tests/prompts.lua
 lua tests/ui.lua
 lua tests/skin.lua
 lua tests/selection.lua
+lua tests/hud.lua
 ```
