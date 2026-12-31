@@ -1,0 +1,34 @@
+/* Stand-in for the game, visible behind transparent interfaces */
+body[data-scene] { min-height: 100vh; }
+body[data-scene='night'] { background: linear-gradient(#1b2233, #3a3340); }
+body[data-scene='day'] { background: linear-gradient(#8fc3ea, #e8dcc0); }
+
+.debug {
+  grid-template-columns: minmax(0, 1fr);
+  position: fixed;
+  bottom: 1rem;
+  left: 1rem;
+  z-index: 10;
+  display: grid;
+  gap: 0.9rem;
+  width: 19rem;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  padding: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  font-size: 0.9rem;
+  background: var(--panel);
+}
+.debug:has(> :only-child) { width: auto; }
+.debug h2 { margin: 0 0 0.4rem; font-size: 0.9rem; font-weight: 500; color: var(--muted); }
+.debug button {
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--raised);
+}
+.debug button:hover { background: var(--hover); }
+.debug .debug-toggle { padding: 0; border: 0; font-weight: 600; text-align: left; background: none; }
+.debug-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.debug code { display: block; overflow: hidden; font-size: 0.8rem; text-overflow: ellipsis; white-space: nowrap; color: var(--accent-text); }
